@@ -1,0 +1,84 @@
+{
+ "prompt": "a park with a pond, ducks swimming around and a bench",
+ "ok": true,
+ "error": null,
+ "t_generate": 9.07,
+ "t_total": 15.7,
+ "repairs": 2,
+ "cost_usd": 0.00143,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6-luna",
+   "effort": "none",
+   "t_first_token": 2.42,
+   "t_total": 9.07,
+   "aborted": null,
+   "input_tokens": 1657,
+   "cached_tokens": 1636,
+   "output_tokens": 1173,
+   "cost_usd": 0.0006,
+   "tok_per_s": 176.3,
+   "t_scene": 6.25,
+   "scene_lines": 25,
+   "logic_lines": 27
+  },
+  {
+   "what": "repair",
+   "model": "gpt-6-luna",
+   "effort": "none",
+   "t_first_token": 0.53,
+   "t_total": 2.85,
+   "aborted": null,
+   "input_tokens": 2912,
+   "cached_tokens": 1654,
+   "output_tokens": 516,
+   "cost_usd": 0.0004,
+   "tok_per_s": 222.3
+  },
+  {
+   "what": "repair",
+   "model": "gpt-6-luna",
+   "effort": "none",
+   "t_first_token": 0.24,
+   "t_total": 2.82,
+   "aborted": null,
+   "input_tokens": 2926,
+   "cached_tokens": 1654,
+   "output_tokens": 565,
+   "cost_usd": 0.00043,
+   "tok_per_s": 218.5
+  }
+ ],
+ "tests": [
+  {
+   "ok": false,
+   "error": "while idle:\n  logic line 8, in update: yaw = c.yaw * pi / 180\nNameError: name 'pi' is not defined",
+   "stage": "update"
+  },
+  {
+   "ok": false,
+   "error": "while idle:\n  logic line 11, in update: dx = (sin(yaw) * forward + cos(yaw) * side) * speed * dt\nNameError: name 'sin' is not defined",
+   "stage": "update"
+  },
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "The ducks paddle over for a snack!",
+    "The ducks paddle over for a snack!",
+    "The ducks paddle over for a snack!",
+    "The ducks paddle over for a snack!",
+    "The ducks paddle over for a snack!",
+    "The ducks paddle over for a snack!"
+   ],
+   "probed": [
+    "duck1",
+    "duck2",
+    "duck3"
+   ],
+   "ticks": 165,
+   "ms_per_tick": 1.07
+  }
+ ]
+}

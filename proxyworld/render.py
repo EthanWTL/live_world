@@ -9,6 +9,13 @@ render() returns (all H x W, on the renderer's device):
     depth   float [H,W]    z-depth in meters along the camera axis (0 = nothing hit)
     seg     int32 [H,W]    group id (scene.gids; 0 = sky / nothing)
     normal  float [H,W,3]  surface normal in OpenCV camera axes (x right, y down, z fwd)
+and with geo=True also (for the reference memory, refgeo.py):
+    pos     float [H,W,3]  world (plan frame) point hit by each pixel's centre ray (0 where nothing is hit)
+    nrm     float [H,W,3]  world (plan frame) unit surface normal at that point (0 where nothing is hit)
+    cos     float [H,W]    cosine between the surface normal and the ray back to the camera (0 = nothing / grazing)
+    kind    long  [H,W]    which pack (index into KINDS; -1 = nothing)
+    index   long  [H,W]    which primitive of that pack
+    prims   {kind: [Prim]} the primitives of each pack in pack order, so (kind, index) -> the Prim (stable id)
 """
 from __future__ import annotations
 
@@ -34,7 +41,8 @@ def _pack(prims, device):
         if not ps:
             continue
         P = {"col": f([p.color for p in ps]),
-             "gid": torch.tensor([p.gid for p in ps], dtype=torch.int32, device=device)}
+             "gid": torch.tensor([p.gid for p in ps], dtype=torch.int32, device=device),
+             "prims": ps}
         if kind == "box":
             P["ctr"] = f([[p.x, p.y + p.h / 2, p.z] for p in ps])
             P["half"] = f([[p.w / 2, p.h / 2, p.d / 2] for p in ps])
@@ -54,7 +62,8 @@ def _pack(prims, device):
 def _cat(a, b):
     out = dict(a)
     for k, P in b.items():
-        out[k] = {f: torch.cat([a[k][f], P[f]]) for f in P} if k in a else P
+        out[k] = {f: (a[k][f] + P[f] if isinstance(P[f], list) else torch.cat([a[k][f], P[f]])) for f in P} \
+            if k in a else P
     return out
 
 
@@ -183,8 +192,9 @@ class Renderer:
 
     @torch.no_grad()
     def render(self, pose: Pose, t: float = 0.0, W: int = 832, H: int = 480, hfov: float = 75.0,
-               eye_y: float | None = None, hide_ceiling: bool = False, hide=()):
-        """hide: ids of static parts to leave out (e.g. the near wall for an outside view)."""
+               eye_y: float | None = None, hide_ceiling: bool = False, hide=(), geo: bool = False):
+        """hide: ids of static parts to leave out (e.g. the near wall for an outside view).
+        geo: also return pos / nrm / cos / kind / index / prims (see the module docstring)."""
         dev = self.device
         f32 = dict(dtype=torch.float32, device=dev)
         o = torch.tensor([float(pose.x), float(pose.eye if eye_y is None else eye_y), float(pose.z)], **f32)
@@ -219,8 +229,15 @@ class Renderer:
         depth = torch.where(hit, T * dc[:, 2], torch.zeros_like(T))
         Bm = torch.tensor([r, [-v for v in u], f], **f32)      # OpenCV camera axes as rows
         ncam = N @ Bm.T
-        return {"rgb": (rgb * 255 + 0.5).to(torch.uint8).reshape(H, W, 3),
-                "depth": depth.reshape(H, W), "seg": G.reshape(H, W), "normal": ncam.reshape(H, W, 3)}
+        out = {"rgb": (rgb * 255 + 0.5).to(torch.uint8).reshape(H, W, 3),
+               "depth": depth.reshape(H, W), "seg": G.reshape(H, W), "normal": ncam.reshape(H, W, 3)}
+        if geo:
+            pos = torch.where(hit[:, None], o + T.clamp(max=1e30)[:, None] * d, torch.zeros_like(d))
+            out.update(pos=pos.reshape(H, W, 3), nrm=N.reshape(H, W, 3),
+                       cos=torch.where(hit, head, torch.zeros_like(head)).reshape(H, W),
+                       kind=K.reshape(H, W), index=I.reshape(H, W),
+                       prims={kind: packs[kind]["prims"] for kind in KINDS if kind in packs})
+        return out
 
     def colorize(self, out, view="rgb", max_depth=10.0):
         """One of the outputs as a displayable uint8 [H,W,3] image."""

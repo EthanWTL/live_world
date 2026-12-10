@@ -5,12 +5,17 @@ positional and forgiving (bad lines are skipped and reported, never fatal).
 
     room   W D H [floor=#hex] [wall=#hex] [ceil=#hex]   enclosed room: floor/walls/ceiling are automatic
     area   W D [ground=#hex] [sky=#hex]                 open area: automatic ground, invisible border
+    annex  id x0 z0 W D [H] [floor= wall= ceil=]        one more room next to the room (inside x0..x0+W, z0..z0+D),
+                                                        its own automatic floor/walls/ceiling; rooms only
+    opening id x z w h [y]                              a hole through the wall nearest (x, z): w wide, h high, from
+                                                        height y (0 = a doorway the player can walk through)
     start  x z [yaw]                                    first-person spawn
     box    id x y z w h d #hex [yaw=deg] [solid=0|1]
     sphere id x y z r #hex [solid=0|1]
     cyl    id x y z r h #hex [solid=0|1]                upright cylinder
     move   group speed x1 z1 x2 z2 ...                  loop through floor waypoints (m/s), facing travel
     spin   group deg_per_s                              turn around the group's own vertical axis
+    remove name                                         delete parts / an annex / an opening written earlier (edits)
 
 Frame, meters: x to the right, z forward (away from the entrance wall z=0), y up.
 A room's inside is x in [0, W], z in [0, D], floor at y = 0.
@@ -86,6 +91,7 @@ class Prim:
     solid: bool = True   # blocks the walker
     group: str = ""
     gid: int = 0         # segmentation id (0 = nothing / sky)
+    raw: tuple = None    # (x, y, z, w, h, d) as written, before it was fitted into a room
 
     @property
     def top(self):
@@ -108,6 +114,34 @@ class Motion:
     path: list                # [(x, z), ...] for move
 
 
+@dataclass
+class Room:
+    """One enclosed room: inside x0..x1, z0..z1, floor at 0, ceiling at H. The main room is (0, 0, W, D)."""
+    id: str
+    x0: float
+    z0: float
+    x1: float
+    z1: float
+    H: float
+    floor: tuple
+    wall: tuple
+    ceil: tuple
+
+    def gap(self, x, z):
+        """Distance from (x, z) to this room's inside (0 inside)."""
+        return math.hypot(max(self.x0 - x, 0.0, x - self.x1), max(self.z0 - z, 0.0, z - self.z1))
+
+
+@dataclass
+class Opening:
+    id: str
+    x: float
+    z: float
+    w: float
+    h: float
+    y: float = 0.0
+
+
 class Scene:
     def __init__(self, name: str = "scene"):
         self.name = name
@@ -116,6 +150,8 @@ class Scene:
         self.colors = {k: parse_color(v) for k, v in DEFAULT_COLORS.items()}
         self.start = None           # (x, z, yaw)
         self.prims: list[Prim] = []
+        self.annexes: list[Room] = []
+        self.openings: list[Opening] = []
         self.motions: dict[str, Motion] = {}
         self.gids = {"_none": 0, "floor": 1, "wall": 2, "ceiling": 3, "ground": 4}
         self.lines: list[str] = []  # accepted lines, as written
@@ -175,6 +211,30 @@ class Scene:
             for p in self.prims:
                 self._fit(p)
             return True
+        if cmd == "annex":
+            return self._add_annex(pos, kw)
+        if cmd == "opening":
+            if len(pos) < 5:
+                raise ValueError("opening id x z w h [y]")
+            x, z, w, h = (_num(t) for t in pos[1:5])
+            o = Opening(pos[0], x, z, min(max(abs(w), 0.2), 50.0), min(max(abs(h), 0.2), 50.0),
+                        max(0.0, _num(pos[5])) if len(pos) > 5 else 0.0)
+            self.openings = [q for q in self.openings if q.id != o.id] + [o]
+            return True
+        if cmd == "remove":
+            name = pos[0]
+            hit = lambda i: i == name or i.startswith(name + ".")
+            n = len(self.prims) + len(self.annexes) + len(self.openings)
+            self.prims = [p for p in self.prims if not hit(p.id)]
+            self.annexes = [r for r in self.annexes if not hit(r.id)]
+            self.openings = [o for o in self.openings if not hit(o.id)]
+            self.motions.pop(name, None)
+            if len(self.prims) + len(self.annexes) + len(self.openings) == n:
+                self.warnings.append(f"remove: nothing called {name}")
+                return False
+            for p in self.prims:          # parts of a removed annex go back into the remaining rooms
+                self._fit(p)
+            return True
         if cmd == "start":
             self.start = (_num(pos[0]), _num(pos[1]), _num(pos[2]) if len(pos) > 2 else 0.0)
             return True
@@ -216,55 +276,175 @@ class Scene:
         group = pid.split(".", 1)[0]
         p = Prim(kind, pid, x, max(0.0, y), z, w, h, d, color or (0.7, 0.7, 0.7),
                  yaw if kind == "box" else 0.0, group=group, gid=self._gid(group))
+        p.raw = (p.x, p.y, p.z, p.w, p.h, p.d)
         p.solid = (kw["solid"] not in ("0", "false", "no")) if "solid" in kw else (p.y < 1.5 and p.top > 0.3)
         self._fit(p)
         self.prims = [q for q in self.prims if q.id != pid] + [p]   # same id again = replace
         return True
 
+    def _add_annex(self, pos, kw) -> bool:
+        if self.kind == "area":
+            raise ValueError("annex needs a room (an area's walls are boxes)")
+        rid = pos[0]
+        x0, z0, W, D = (_num(t) for t in pos[1:5])
+        W, D = min(max(abs(W), 1.0), 200.0), min(max(abs(D), 1.0), 200.0)
+        H = max(1.8, _num(pos[5])) if len(pos) > 5 else self.H
+        col = lambda k: parse_color(kw[k]) if k in kw and parse_color(kw[k]) else self.colors[k]
+        r = Room(rid, x0, z0, x0 + W, z0 + D, H, col("floor"), col("wall"), col("ceil"))
+        self.annexes = [a for a in self.annexes if a.id != rid]
+        self._place_annex(r)
+        self.annexes.append(r)
+        for p in self.prims:                   # parts written before it may belong in it
+            self._fit(p)
+        return True
+
+    def _place_annex(self, r: Room, reach=0.6):
+        """Rooms share one wall SHELL_T thick: an annex written touching, slightly into or slightly away from
+        another room is moved (at most `reach` m) so the wall between them is exactly SHELL_T."""
+        t = SHELL_T
+        for q in self.rooms():
+            if q.id == r.id:
+                continue
+            ox = min(r.x1, q.x1) - max(r.x0, q.x0)       # overlap of the two insides along x / z
+            oz = min(r.z1, q.z1) - max(r.z0, q.z0)
+            moves = []
+            if ox > 0.3:
+                moves += [(0.0, q.z1 + t - r.z0), (0.0, q.z0 - t - r.z1)]   # north / south of q
+            if oz > 0.3:
+                moves += [(q.x1 + t - r.x0, 0.0), (q.x0 - t - r.x1, 0.0)]   # east / west of q
+            ok = [m for m in moves if abs(m[0]) + abs(m[1]) <= reach]
+            if ok:
+                dx, dz = min(ok, key=lambda m: abs(m[0]) + abs(m[1]))
+                if abs(dx) + abs(dz) > 1e-6:
+                    r.x0, r.x1, r.z0, r.z1 = r.x0 + dx, r.x1 + dx, r.z0 + dz, r.z1 + dz
+                    self.warnings.append(f"annex {r.id} moved {dx:+.2f} {dz:+.2f} to leave a {t} m wall")
+                return
+
+    def rooms(self) -> list[Room]:
+        """The main room and its annexes (none for an open area)."""
+        if self.kind != "room":
+            return []
+        c = self.colors
+        return [Room("room", 0.0, 0.0, self.W, self.D, self.H, c["floor"], c["wall"], c["ceil"])] + self.annexes
+
     def _fit(self, p: Prim):
-        """Keep primitives inside the room (shift, then shrink). Notes what it changed."""
+        """Keep a primitive inside the room it is in, or the nearest one (shift, then shrink). Always starts from
+        the values as written, so it can run again when rooms arrive or change."""
+        if p.raw is not None:
+            p.x, p.y, p.z, p.w, p.h, p.d = p.raw
         if self.kind != "room":
             return
+        q = min(self.rooms(), key=lambda r: r.gap(p.x, p.z))
         hx, hz = p.half_xz()
         fixed = False
-        for attr, half, lim in (("x", hx, self.W), ("z", hz, self.D)):
+        for attr, half, lo, hi in (("x", hx, q.x0, q.x1), ("z", hz, q.z0, q.z1)):
             v = getattr(p, attr)
-            if 2 * half > lim:  # wider than the room: center it (renderer clips at walls)
-                if abs(v - lim / 2) > 1e-6:
-                    setattr(p, attr, lim / 2)
+            if 2 * half > hi - lo:  # wider than the room: center it (renderer clips at walls)
+                if abs(v - (lo + hi) / 2) > 1e-6:
+                    setattr(p, attr, (lo + hi) / 2)
                     fixed = True
-            elif v - half < -1e-6:
-                setattr(p, attr, half)
+            elif v - half < lo - 1e-6:
+                setattr(p, attr, lo + half)
                 fixed = True
-            elif v + half > lim + 1e-6:
-                setattr(p, attr, lim - half)
+            elif v + half > hi + 1e-6:
+                setattr(p, attr, hi - half)
                 fixed = True
-        if p.top > self.H + 1e-6:
-            p.y = max(0.0, self.H - p.h)
-            p.h = min(p.h, self.H)
+        if p.top > q.H + 1e-6:
+            p.y = max(0.0, q.H - p.h)
+            p.h = min(p.h, q.H)
             fixed = True
         if fixed:
-            self.warnings.append(f"moved inside room: {p.id}")
+            self._warn_once(f"moved inside room: {p.id}")
 
     # ------------------------------------------------------------- geometry
+    def _walls(self):
+        """Wall bands of all rooms. A band is one straight wall SHELL_T thick: axis "x" runs along x with its
+        near face at z = pos, axis "z" runs along z with its near face at x = pos.  A wall two rooms share is one
+        band (as tall as the taller room).  Returns [{axis, pos, segs: [(a, b, H, color, id)], holes: [Opening]}]."""
+        t, bands = SHELL_T, []
+        for q in self.rooms():
+            for side, axis, pos, a, b in (("s", "x", q.z0 - t, q.x0 - t, q.x1 + t), ("n", "x", q.z1, q.x0 - t, q.x1 + t),
+                                          ("w", "z", q.x0 - t, q.z0, q.z1), ("e", "z", q.x1, q.z0, q.z1)):
+                band = next((bd for bd in bands if bd["axis"] == axis and abs(bd["pos"] - pos) < 0.03), None)
+                if band is None:
+                    band = {"axis": axis, "pos": pos, "raw": [], "holes": []}
+                    bands.append(band)
+                band["raw"].append((a, b, q.H, q.wall, "wall_" + side))
+        for bd in bands:                       # elementary intervals: tallest wall wins, the first room's color
+            cuts = sorted({v for s in bd["raw"] for v in s[:2]})
+            segs = []
+            for u, v in zip(cuts, cuts[1:]):
+                cover = [s for s in bd["raw"] if s[0] <= u + 1e-9 and s[1] >= v - 1e-9]
+                if not cover:
+                    continue
+                H, color, wid = max(s[2] for s in cover), cover[0][3], cover[0][4]
+                if segs and segs[-1][1] == u and segs[-1][2:] == (H, color, wid):
+                    segs[-1] = (segs[-1][0], v, H, color, wid)
+                else:
+                    segs.append((u, v, H, color, wid))
+            bd["segs"] = segs
+        for o in self.openings:                # each opening cuts the band nearest to it
+            best, bd_best = 0.6, None
+            for bd in bands:
+                along, across = (o.x, o.z) if bd["axis"] == "x" else (o.z, o.x)
+                if any(s[0] - 0.05 <= along <= s[1] + 0.05 for s in bd["segs"]):
+                    dist = abs(across - (bd["pos"] + t / 2))
+                    if dist < best:
+                        best, bd_best = dist, bd
+            if bd_best is None:
+                self._warn_once(f"opening {o.id}: no wall within 0.6 m of ({o.x}, {o.z})")
+            else:
+                bd_best["holes"].append(o)
+        return bands
+
     def shell(self) -> list[Prim]:
-        """Automatic floor / walls / ceiling (room) or ground (area)."""
-        t, W, D, H, c = SHELL_T, self.W, self.D, self.H, self.colors
+        """Automatic floor / walls / ceiling of every room (walls with their openings cut out), or ground (area)."""
+        t, c = SHELL_T, self.colors
         if self.kind == "area":
-            m = AREA_MARGIN
+            m, W, D = AREA_MARGIN, self.W, self.D
             return [Prim("box", "ground", W / 2, -t, D / 2, W + 2 * m, t, D + 2 * m, c["ground"],
                          solid=False, group="ground", gid=4)]
         if self.kind != "room":
             return []
-        wall = lambda i, x, z, w, d: Prim("box", i, x, 0.0, z, w, H, d, c["wall"], solid=False, group="wall", gid=2)
-        return [
-            Prim("box", "floor", W / 2, -t, D / 2, W + 2 * t, t, D + 2 * t, c["floor"], solid=False, group="floor", gid=1),
-            Prim("box", "ceiling", W / 2, H, D / 2, W + 2 * t, t, D + 2 * t, c["ceil"], solid=False, group="ceiling", gid=3),
-            wall("wall_s", W / 2, -t / 2, W + 2 * t, t),
-            wall("wall_n", W / 2, D + t / 2, W + 2 * t, t),
-            wall("wall_w", -t / 2, D / 2, t, D),
-            wall("wall_e", W + t / 2, D / 2, t, D),
-        ]
+        out = []
+        for q in self.rooms():
+            W, D, cx, cz = q.x1 - q.x0, q.z1 - q.z0, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2
+            out.append(Prim("box", "floor", cx, -t, cz, W + 2 * t, t, D + 2 * t, q.floor, solid=False, group="floor", gid=1))
+            out.append(Prim("box", "ceiling", cx, q.H, cz, W + 2 * t, t, D + 2 * t, q.ceil, solid=False, group="ceiling", gid=3))
+        for bd in self._walls():
+            pieces = [(a, b, 0.0, H, color, wid) for a, b, H, color, wid in bd["segs"]]
+            for o in bd["holes"]:              # cut the hole out of every piece it overlaps
+                along = o.x if bd["axis"] == "x" else o.z
+                h0, h1, y0, y1 = along - o.w / 2, along + o.w / 2, o.y, o.y + o.h
+                nxt = []
+                for a, b, lo, hi, color, wid in pieces:
+                    if h1 <= a or h0 >= b or y1 <= lo or y0 >= hi:
+                        nxt.append((a, b, lo, hi, color, wid))
+                        continue
+                    ia, ib = max(a, h0), min(b, h1)
+                    nxt += [(a, ia, lo, hi, color, wid), (ib, b, lo, hi, color, wid),
+                            (ia, ib, lo, max(lo, y0), color, wid), (ia, ib, min(hi, y1), hi, color, wid)]
+                pieces = [p for p in nxt if p[1] - p[0] > 0.005 and p[3] - p[2] > 0.005]
+            for a, b, lo, hi, color, wid in pieces:
+                if bd["axis"] == "x":
+                    out.append(Prim("box", wid, (a + b) / 2, lo, bd["pos"] + t / 2, b - a, hi - lo, t, color,
+                                    solid=False, group="wall", gid=2))
+                else:
+                    out.append(Prim("box", wid, bd["pos"] + t / 2, lo, (a + b) / 2, t, hi - lo, b - a, color,
+                                    solid=False, group="wall", gid=2))
+        return out
+
+    def walk_spec(self):
+        """Where the player may stand, before the body radius: ("room", x0, z0, x1, z1) per room and
+        ("way", axis, pos, a, b) per opening that reaches the floor (the passage through its wall band)."""
+        rooms = [("room", q.x0, q.z0, q.x1, q.z1) for q in self.rooms()]
+        ways = []
+        for bd in self._walls() if rooms else []:
+            for o in bd["holes"]:
+                if o.y <= 0.3 and o.h >= 1.4:
+                    along = o.x if bd["axis"] == "x" else o.z
+                    ways.append(("way", bd["axis"], bd["pos"], along - o.w / 2, along + o.w / 2))
+        return rooms + ways
 
     def sky(self):
         return self.colors["sky"] if self.kind == "area" else (0.0, 0.0, 0.0)

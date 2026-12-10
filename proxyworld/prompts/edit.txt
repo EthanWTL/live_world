@@ -1,0 +1,16 @@
+The world above is running and the player asks for a change.
+The player: {where}
+Earlier changes: {history}
+Change: {request}
+
+Reply with only what changes, in the same two sections:
+=== SCENE ===
+new lines, and lines that replace something written before (same id: a part, an annex, an opening; or the start line).
+"remove NAME" deletes an object, one part, an annex or an opening. Do not repeat lines that stay the same.
+=== LOGIC ===
+the complete new LOGIC, all of it: it replaces the old one. Leave out this section only if nothing behaves differently.
+
+- The world does not restart: the player, the time, w.state and every object keep their current state. setup(w) runs
+  on a fresh copy only to fill in what is new (new w.state keys, parts it adds), so give new state its own keys.
+- The RULES above hold for what you add as well; keep what already works. Texts you add or change (HELP, w.hud, say())
+  are in the language the player writes in.

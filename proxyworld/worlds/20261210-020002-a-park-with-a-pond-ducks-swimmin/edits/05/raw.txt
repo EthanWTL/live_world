@@ -1,0 +1,50 @@
+=== SCENE ===
+annex farmer_room 24.2 26.4 6 6 3.2 floor=#806b4f wall=#a77a4c ceil=#665744
+opening farmer_room_entry 24.2 26.4 1.3 2.2 0
+box farmer_room.door 24.2 1.05 26.4 1.15 2.1 0.12 #70482e solid=1
+box farmer_room.mat 27.2 0.04 27.5 2.6 0.08 3.4 #9b7958 solid=0
+box farmer_room.table 27.2 0.72 28.6 1.4 0.12 0.8 #70482e
+cyl farmer_room.stool 26.1 0 28.5 0.3 0.55 #68472f
+box farmer_room.bed.base 28.7 0.35 27.4 1.5 0.7 2.2 #70482e
+box farmer_room.bed.mattress 28.7 0.75 27.4 1.45 0.2 2.1 #d6c5a0
+box farmer_room.shelf 25.1 1.4 29.5 1.1 0.2 0.35 #70482e
+box farmer_room.pitchfork.handle 26.1 0.55 29.5 0.08 1.1 0.08 #76502f
+box farmer_room.pitchfork.tines 26.1 0.15 29.5 0.5 0.08 0.08 #777a78
+cyl farmer_room.milk_can 29.3 0 29.3 0.24 0.65 #9ba6a4
+box farmer_room.feed_sack 28.1 0.12 29.4 0.55 0.24 0.38 #c3a16b
+=== LOGIC ===
+HELP = "WASD move, mouse look, E/click to interact. Explore the farmer's cabin room and open its door."
+def setup(w):
+    w.state["farmer_room_door_open"] = False
+    w.state["farmer_room_door_phase"] = 0.0
+    w.state["farmer_feed_taken"] = False
+    w.hud = "Park stroll | Farmer's cabin room: open the door and explore"
+def update(w, inp, dt):
+    c = w.cam
+    speed = 2.8 if "shift" in inp.held else 1.4
+    yaw = c.yaw * math.pi / 180
+    forward = (1 if "w" in inp.held else 0) - (1 if "s" in inp.held else 0)
+    side = (1 if "d" in inp.held else 0) - (1 if "a" in inp.held else 0)
+    dx = (math.sin(yaw) * forward + math.cos(yaw) * side) * speed * dt
+    dz = (math.cos(yaw) * forward - math.sin(yaw) * side) * speed * dt
+    c.x, c.z = w.collide(c.x + dx, c.z + dz)
+    c.yaw += inp.mouse_dx * 0.15 + ((1 if "right" in inp.held else 0) - (1 if "left" in inp.held else 0)) * 90 * dt
+    c.pitch = max(-80, min(80, c.pitch - inp.mouse_dy * 0.15 + ((1 if "up" in inp.held else 0) - (1 if "down" in inp.held else 0)) * 70 * dt))
+    if "e" in inp.pressed or inp.click:
+        if w.looking_at("farmer_room.door", 3) or w.near("farmer_room.door", 1.8):
+            w.state["farmer_room_door_open"] = not w.state["farmer_room_door_open"]
+            w.say("The farmer's cabin room door opens." if w.state["farmer_room_door_open"] else "The farmer's cabin room door closes.")
+        elif w.looking_at("farmer_room.feed_sack", 3) or w.near("farmer_room.feed_sack", 1.5):
+            if not w.state["farmer_feed_taken"]:
+                w.state["farmer_feed_taken"] = True
+                w.obj("farmer_room.feed_sack").visible = False
+                w.say("You pick up a sack of duck feed.")
+            else:
+                w.state["farmer_feed_taken"] = False
+                w.obj("farmer_room.feed_sack").visible = True
+                w.say("You put the feed sack back.")
+    target = 1.0 if w.state["farmer_room_door_open"] else 0.0
+    phase = w.state["farmer_room_door_phase"]
+    phase += (target - phase) * min(1.0, dt * 2.5)
+    w.state["farmer_room_door_phase"] = phase
+    w.swing("farmer_room.door", 24.2, 26.4, -90 * phase)

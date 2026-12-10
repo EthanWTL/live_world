@@ -34,11 +34,11 @@ PROMPTS = [
 ]
 
 
-async def one(prompt, model, out: Path, sem, effort):
+async def one(prompt, model, out: Path, sem, effort, example=False):
     async with sem:
         t0 = time.time()
         try:
-            gen = WorldGen(model, effort, fallback=None)
+            gen = WorldGen(model, effort, fallback=None, example=example)
             r = await make_world(prompt, out, gen, repairs=2)
             s = r["stats"]
             c0 = s["calls"][0]
@@ -99,7 +99,7 @@ async def amain(a):
     out = Path(a.out or HERE / "bench_worlds" / time.strftime("%Y%m%d-%H%M%S"))
     out.mkdir(parents=True, exist_ok=True)
     sem = asyncio.Semaphore(a.jobs)
-    jobs = [one(p, m, out / "worlds" / f"{i + 1}-{slug(p, 20)}-{m}", sem, a.effort)
+    jobs = [one(p, m, out / "worlds" / f"{i + 1}-{slug(p, 20)}-{m}", sem, a.effort, a.example)
             for i, p in enumerate(a.prompts) for m in a.models]
     rows = await asyncio.gather(*jobs)
     (out / "results.json").write_text(json.dumps(rows, indent=1, ensure_ascii=False))
@@ -132,6 +132,7 @@ def main():
     ap.add_argument("--models", nargs="+", default=["gpt-5.4-mini"])
     ap.add_argument("--prompts", nargs="+", default=PROMPTS)
     ap.add_argument("--effort", default="none")
+    ap.add_argument("--example", action="store_true", help="show the model the example world (prompts/example_study)")
     ap.add_argument("--jobs", type=int, default=6)
     ap.add_argument("--device", default=None)
     ap.add_argument("-o", "--out", default=None)

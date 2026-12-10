@@ -1,0 +1,2 @@
+cd /sfs/gpfs/tardis/project/sds-rise/ethan/live_world
+proxyworld/run.sh eden --world proxyworld/worlds/20261209-204726-a-small-bakery-where-you-can-tak

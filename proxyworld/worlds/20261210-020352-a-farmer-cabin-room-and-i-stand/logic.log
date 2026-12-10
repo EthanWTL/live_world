@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/sfs/gpfs/tardis/project/sds-rise/ethan/miniforge3/envs/behavior/lib/python3.10/runpy.py", line 196, in _run_module_as_main
+    return _run_code(code, main_globals, None,
+  File "/sfs/gpfs/tardis/project/sds-rise/ethan/miniforge3/envs/behavior/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "/sfs/gpfs/tardis/project/sds-rise/ethan/live_world/proxyworld/runtime.py", line 809, in <module>
+    worker_main()
+  File "/sfs/gpfs/tardis/project/sds-rise/ethan/live_world/proxyworld/runtime.py", line 437, in worker_main
+    for raw in sys.stdin:
+KeyboardInterrupt

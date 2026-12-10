@@ -29,12 +29,19 @@
   #banner { top: 10px; left: 50%; transform: translateX(-50%); max-width: 92%; background: rgba(16,16,16,.82);
             border: 1px solid #333; border-radius: 6px; padding: 6px 12px; display: none; text-align: center; }
   #banner .title { font-weight: 600; }
-  #banner .spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--accent); border-right-color: transparent;
+  .spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--accent); border-right-color: transparent;
                   border-radius: 50%; margin-right: 7px; animation: spin .8s linear infinite; vertical-align: -1px; }
   @keyframes spin { to { transform: rotate(360deg); } }
   #banner pre { text-align: left; margin: 6px 0 0; max-height: 120px; overflow: auto; color: #e9b1a8; pointer-events: auto; }
   #banner .acts { margin-top: 6px; display: flex; gap: 6px; justify-content: center; }
   #banner button { pointer-events: auto; }
+  #ebar { top: 10px; right: 10px; max-width: 48%; background: rgba(16,16,16,.86); border: 1px solid #3a4a5e;
+          border-radius: 6px; padding: 5px 10px; display: none; pointer-events: auto; }
+  #ebar.ok { border-color: #3f7a3f; } #ebar.bad { border-color: #8a3a32; }
+  #ebar .t { font-weight: 600; }
+  #ebar .rq { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #ebar pre { max-height: 110px; overflow: auto; color: #e9b1a8; margin-top: 4px; }
+  #ebar button { margin-left: 8px; padding: 0 7px; }
   #hud { top: 10px; left: 10px; background: rgba(0,0,0,.6); border-radius: 4px; padding: 3px 9px; font-weight: 600;
          color: #ffe28a; display: none; max-width: 45%; }
   #cross { left: 50%; top: 50%; width: 14px; height: 14px; transform: translate(-50%, -50%); display: none; }
@@ -66,6 +73,7 @@
   #phase.live { color: var(--ok); } #phase.failed { color: var(--bad); } #phase.busy { color: var(--warn); }
   #conn.bad { color: var(--bad); }
   #curprompt { color: #eee; }
+  #edits { margin: 2px 0 0; padding-left: 22px; color: #cfcfcf; max-height: 160px; overflow-y: auto; }
   #help { color: #cfe0f5; background: #1b2129; border-radius: 4px; padding: 5px 8px; display: none; }
   pre { margin: 0; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; color: #c8c8c8; }
   .tabs { display: flex; gap: 4px; }
@@ -84,6 +92,38 @@
   #log { max-height: 120px; overflow-y: auto; color: var(--dim); font-size: 12px; }
   h3 { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
   kbd { background: #262626; border: 1px solid #3a3a3a; border-radius: 3px; padding: 0 4px; font-size: 11px; }
+  /* reference debug drawer */
+  #rd { display: none; flex: 0 0 56vh; min-height: 0; border-top: 1px solid var(--line); background: #121212;
+        overflow-y: auto; padding: 8px 10px 12px; }
+  body.rdopen #rd { display: block; }
+  body.rdopen #stage canvas.stream { max-height: calc(44vh - 70px); }
+  #rd .hdr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  #rd .hdr b { color: #fff; }
+  #rd .tag { color: var(--dim); font-size: 12px; }
+  #rd .warnl { color: var(--warn); }
+  #rd .seg2 button { padding: 2px 7px; font-size: 12px; }
+  #rd .imgs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  #rd figure { margin: 0; position: relative; }
+  #rd figure img, #rd .card img { width: 100%; display: block; border-radius: 3px; background: #000; image-rendering: auto; }
+  #rd figcaption { font-size: 11px; color: var(--dim); margin-top: 2px; }
+  #rd .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+  #rd .box { background: #181818; border: 1px solid #262626; border-radius: 4px; padding: 6px 8px; font-size: 12px; }
+  #rd .box h4 { margin: 0 0 3px; font-size: 12px; color: #cfcfcf; }
+  #rd .big { font-size: 16px; font-weight: 600; color: #fff; }
+  #rd .no { color: var(--bad); } #rd .yes { color: var(--ok); }
+  #rd .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+  #rd .card { background: #181818; border: 2px solid #262626; border-radius: 5px; padding: 5px; cursor: pointer; font-size: 11.5px; }
+  #rd .card.focus { border-color: #ffd34d; }
+  #rd .card .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
+  #rd .chip2 { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+  #rd .legend span { margin-right: 8px; white-space: nowrap; font-size: 11px; }
+  #rd .empty { padding: 10px; color: var(--warn); background: #1d1a12; border: 1px solid #4a3f1d; border-radius: 4px; margin: 6px 0; }
+  #rd .focusrow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  #rd pre { font-size: 11px; color: var(--dim); }
+  #rdfull { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center;
+            z-index: 10; cursor: zoom-out; }
+  #rdfull img { max-width: 94vw; max-height: 90vh; }
+  #rdfull div { position: absolute; top: 10px; left: 14px; color: #ddd; }
 </style>
 </head>
 <body>
@@ -100,27 +140,64 @@
       <div class="ov" id="banner"><div class="title" id="btitle"></div><pre id="bdetail" style="display:none"></pre>
         <div class="acts" id="bacts" style="display:none"><button id="bfix">ask the model to fix it</button><button id="brestart">restart the logic</button></div></div>
       <div class="ov" id="hud"></div>
+      <div class="ov" id="ebar"><span class="t" id="etitle"></span><button id="ecancel">cancel</button><button id="eclose">×</button>
+        <div class="rq" id="ereq"></div><pre id="edetail" style="display:none"></pre></div>
       <div class="ov" id="cross"></div>
       <div class="ov" id="says"></div>
-      <div class="ov" id="hint">click the view to play · <kbd>Esc</kbd> releases the mouse</div>
+      <div class="ov" id="hint">click the view to play · <kbd>Esc</kbd> releases the mouse · <kbd>/</kbd> types a change</div>
     </div>
     <div class="wrap" id="rwrap" style="display:none"><canvas id="refined" class="stream" width="832" height="480"></canvas></div>
   </div>
   <div id="bar">
     <input id="prompt" placeholder="Describe a world, e.g. a small bakery where you can take bread from the shelves" autocomplete="off">
     <button class="primary" id="go">Build</button>
+    <button id="neww" style="display:none" title="build a new world from this text instead">New world</button>
     <button id="stop" style="display:none">Stop</button>
   </div>
+  <div id="rd">
+    <div class="hdr">
+      <b>Reference Debug</b><span class="tag" id="rdq">no query yet</span><span class="tag" id="rdage"></span>
+      <span class="tag warnl" title="proxy-only mode: the memory holds proxy frames; this checks geometry, not realistic appearance">proxy frames (geometry debug)</span>
+      <span style="flex:1"></span>
+      <span class="seg2" id="rdsrc"><span class="k">refs from</span> <button data-v="both" class="on">window + pool</button><button data-v="pool">pool only</button><button data-v="window">window only</button></span>
+      <button id="rdfreeze" title="stop writing the window and the pool; queries and warps keep following the camera">freeze writes</button>
+      <button id="rdpin" title="keep the current references; they are still warped to wherever the camera goes">pin selection</button>
+      <button id="rdclear" title="forget every reference of this world">clear memory</button>
+      <button id="rdsave" title="save target, originals, warps, composite, mask, source map and meta.json">save snapshot</button>
+      <span class="seg2" id="rdmode"><span class="k">pool</span> <button data-v="optimize" class="on">optimize</button><button data-v="append_only">append-only</button></span>
+      <span class="seg2" id="rdhz"><span class="k">Hz</span> <button data-v="2">2</button><button data-v="4">4</button><button data-v="6" class="on">6</button><button data-v="10">10</button></span>
+    </div>
+    <div id="rdempty" class="empty" style="display:none"></div>
+    <div class="imgs">
+      <figure><img id="rdi_target"><figcaption id="rdc_target">target proxy (this query's camera)</figcaption></figure>
+      <figure><img id="rdi_composite"><figcaption>composite warp of the selected references (checker = no history here)</figcaption></figure>
+      <figure><img id="rdi_mask"><figcaption>valid mask (white = some reference gives this pixel; black = none; grey = none, on a surface edge, not counted; dark grey = no surface)</figcaption></figure>
+      <figure><img id="rdi_sources"><figcaption class="legend" id="rdlegend">source map</figcaption></figure>
+    </div>
+    <div class="metrics">
+      <div class="box" id="rdqcov"><h4>selected references → current view</h4>—</div>
+      <div class="box" id="rdpcov"><h4>long-term pool → scene surfaces</h4>—</div>
+    </div>
+    <div class="cards" id="rdcards"></div>
+    <div class="focusrow" id="rdfocus" style="display:none">
+      <figure><img id="rdi_focus_src"><figcaption id="rdc_fsrc">source: the region of this reference used in the composite (yellow)</figcaption></figure>
+      <figure><img id="rdi_focus_tgt"><figcaption>target: where it is used in the composite (yellow)</figcaption></figure>
+    </div>
+    <pre id="rdtime"></pre>
+  </div>
 </div>
+<div id="rdfull"><div id="rdfullcap"></div><img id="rdfullimg"></div>
 <div id="side">
   <div class="row" style="justify-content:space-between"><b>proxyworld</b><span id="conn">connecting…</span></div>
   <div><span class="k">world</span> <span id="curprompt">—</span></div>
+  <div id="chbox" style="display:none"><span class="k">changed while playing</span><ol id="edits"></ol></div>
   <div><span class="k">phase</span> <span id="phase">—</span></div>
   <div id="help"></div>
   <div class="row"><span class="k">cost</span> <span id="cost">-</span></div>
   <div class="row">
     <button id="restart" title="run the world's logic again from its start">restart world</button>
     <button id="rec">● record</button>
+    <button id="rdbtn" style="display:none" title="the reference memory: which earlier frames are chosen for this view and how they warp">reference debug</button>
   </div>
   <div class="row" id="views">
     <span class="k">view</span>
@@ -129,7 +206,7 @@
   </div>
   <canvas id="map" width="752" height="600"></canvas>
   <div>
-    <div class="tabs"><button id="tscene" class="on">SCENE <span id="nscene">0</span></button><button id="tlogic">LOGIC <span id="nlogic">0</span></button></div>
+    <div class="tabs"><button id="tscene" class="on">SCENE <span id="nscene">0</span></button><button id="tlogic">LOGIC <span id="nlogic">0</span></button><button id="tchange" title="the change being written (or the last one)">CHANGE <span id="nchange">0</span></button></div>
     <pre id="code"></pre>
   </div>
   <h3>saved worlds</h3>
@@ -159,8 +236,11 @@ const EXAMPLES = ['a cozy bedroom at night with a sleeping cat, a record player 
                   'a garage with a car whose doors open and a roll-up garage door'];
 const BUSY = new Set(['writing', 'testing', 'fixing', 'starting']);
 let ws = null, cfg = null, phase = 'empty', detail = '', layout = null, cam = null, overview = true, recOn = false;
-let curDir = '', tab = 'scene', autoTab = true;
+let curDir = '', curPrompt = '', tab = 'scene', autoTab = true;
 const code = { scene: [], logic: [] };
+const chg = { head: '', scene: [], logic: [] };          // the change being written (or the last one)
+const EDIT_BUSY = new Set(['writing', 'testing', 'fixing', 'applying']);
+let edit = { state: 'idle', detail: '', request: '', queue: 0 }, editTimer = null;
 const held = new Set(), pressed = new Set();
 let mdx = 0, mdy = 0, clicks = 0;
 const st = { frames: 0, rframes: 0, lat: [], last: performance.now(), lag: 0, server: {} };
@@ -187,6 +267,9 @@ async function onFrame(buf) {
   const n = new DataView(buf).getUint32(0, true);
   const hdr = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
   const s = hdr.s;
+  if (s === 'dbg') { onDebug(hdr, buf, 4 + n); return; }            // reference debug: its own panel and ACK
+  if (s === 'dbgfull') { onDebugFull(hdr, buf, 4 + n); return; }
+  if (s !== 'proxy' && s !== 'refined' && s !== 'cover') { send({ t: 'ack', s, f: hdr.f }); return; }
   try {
     const bmp = await createImageBitmap(new Blob([new Uint8Array(buf, 4 + n)], { type: 'image/jpeg' }));
     const cover = s === 'cover';                  // first frame of a new refiner rollout: its frames restart at 0
@@ -213,14 +296,23 @@ function onJson(m) {
     case 'hello':
       cfg = m.cfg; layout = m.layout; curDir = m.dir;
       for (const c of [view, refc]) { c.width = cfg.W; c.height = cfg.H; }
+      // (re)connected, maybe to a new app process: frame numbers, query ids and reference keys start again
+      lastDrawn.proxy = lastDrawn.refined = -1;
+      rdClear(); $('#rdq').textContent = 'no query yet'; $('#rdempty').style.display = 'none';
       setWorld(m.prompt, m.scene, m.logic);
       setHelp(m.help); setHud(m.hud); setCost(m.cost, m.session_cost);
       setPhase(m.phase, m.detail); showWorlds(m.worlds); if (m.refiner) setRefiner(m.refiner);
-      log(`connected: ${cfg.W}×${cfg.H} @ ${cfg.fps} Hz on ${cfg.device}, model ${cfg.model}`);
+      setEdits(m.edits); if (m.edit) setEdit(m.edit);
+      $('#rdbtn').style.display = cfg.refdbg ? '' : 'none';
+      if (cfg.refdbg && rd.open) send({ t: 'ref', op: 'panel', on: true });
+      log(`connected: ${cfg.W}×${cfg.H} @ ${cfg.fps} Hz on ${cfg.device}, model ${cfg.model}` +
+          (cfg.refdbg ? ` · reference debug ${cfg.refdbg.res}` : ''));
       break;
     case 'world':
       curDir = m.dir; cam = null; overview = true;
       setWorld(m.prompt, m.scene || '', m.logic || ''); setHelp(''); setHud(''); clearSays(); autoTab = true;
+      setEdits(m.edits); chg.head = ''; chg.scene = []; chg.logic = []; if (tab === 'change') tab = 'scene';
+      setEdit({ state: 'idle', detail: '', request: '', queue: 0 }); renderCode();
       lastDrawn.proxy = -1;
       log(`new world: ${m.prompt}`);
       break;
@@ -231,14 +323,24 @@ function onJson(m) {
     case 'live':
       setHelp(m.help); setHud(m.hud); setCost(m.cost, m.session_cost); curDir = m.dir; markWorlds();
       if (m.help) say(m.help, 7000);
+      if (promptEl.value.trim() === curPrompt.trim()) promptEl.value = '';   // the box is for changes now
       view.focus();
       break;
     case 'say': say(m.text); log('say: ' + m.text); break;
     case 'hud': setHud(m.text); break;
     case 'layout': layout = m; break;
+    case 'edit': setEdit(m); break;
+    case 'edit_line': onEditLine(m); break;
+    case 'world_update':
+      setWorld(curPrompt, m.scene, m.logic); setHelp(m.help); setHud(m.hud); setCost(m.cost, m.session_cost);
+      setEdits(m.edits);
+      break;
     case 'worlds': showWorlds(m.list); break;
     case 'stats': st.server = m; setCost(m.cost, m.session_cost); if (m.ref) setRefiner(m.ref); break;
     case 'refiner': setRefiner(m); break;
+    case 'ref_status': rdStatus(m); break;
+    case 'ref_reset': rdReset(m); break;
+    case 'ref_saved': log(m.ok ? `reference snapshot q${m.qid} saved → ${m.dir}` : `snapshot not saved: ${m.why}`); break;
     case 'rec':
       recOn = m.on;
       log(m.on ? `recording → ${m.dir}` : `saved ${m.ticks} ticks → ${m.dir}` + (m.export ? `\nexporting → ${m.export}` : ''));
@@ -248,6 +350,7 @@ function onJson(m) {
 
 // ------------------------------------------------------------------ world / phase / code
 function setWorld(prompt, scene, logic) {
+  curPrompt = prompt || '';
   $('#curprompt').textContent = prompt || '—';
   code.scene = (scene || '').split('\n').filter(l => l.trim()).map(l => [l, true]);
   code.logic = (logic || '').replace(/\n$/, '').split('\n').filter((l, i, a) => a.length > 1 || l).map(l => [l, true]);
@@ -258,21 +361,83 @@ function addCode(sec, line, ok) {
   if (autoTab && tab !== sec) { tab = sec; }
   renderCode(true);
 }
+function changeLines() {
+  if (!chg.head) return [];
+  return [[`# ${chg.head}`, true], ['=== SCENE ===', true], ...chg.scene]
+         .concat(chg.logic.length ? [['=== LOGIC ===', true], ...chg.logic] : []);
+}
 function renderCode(follow) {
   $('#nscene').textContent = code.scene.length; $('#nlogic').textContent = code.logic.length;
-  $('#tscene').classList.toggle('on', tab === 'scene'); $('#tlogic').classList.toggle('on', tab === 'logic');
+  $('#nchange').textContent = chg.scene.length + chg.logic.length;
+  $('#tchange').style.display = chg.head ? '' : 'none';
+  for (const t of ['scene', 'logic', 'change']) $('#t' + t).classList.toggle('on', tab === t);
   const el = $('#code'), atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
   el.textContent = '';
-  for (const [l, ok] of code[tab]) {
+  for (const [l, ok] of (tab === 'change' ? changeLines() : code[tab])) {
     const d = document.createElement('div');
     d.textContent = l || ' ';
     if (!ok) { d.className = 'bad'; d.title = 'the scene parser skipped this line'; }
     el.appendChild(d);
   }
-  if (follow && atEnd || follow === undefined && BUSY.has(phase)) el.scrollTop = el.scrollHeight;
+  if (follow && atEnd || follow === undefined && (BUSY.has(phase) || tab === 'change' && EDIT_BUSY.has(edit.state)))
+    el.scrollTop = el.scrollHeight;
 }
 $('#tscene').onclick = () => { tab = 'scene'; autoTab = false; renderCode(); };
 $('#tlogic').onclick = () => { tab = 'logic'; autoTab = false; renderCode(); };
+$('#tchange').onclick = () => { tab = 'change'; autoTab = false; renderCode(); };
+
+// ------------------------------------------------------------------ changes while playing
+function onEditLine(m) {
+  if (m.sec === 'start') { chg.head = m.request; chg.scene = []; chg.logic = []; if (autoTab) tab = 'change'; }
+  else if (m.sec === 'scene') chg.scene.push([m.line, m.ok]);
+  else if (m.sec === 'logic') chg.logic.push([m.line, true]);
+  else if (m.sec === 'logic_reset') chg.logic = [];
+  else if (m.sec === 'restart') { chg.scene = []; chg.logic = []; }
+  renderCode(true); renderEdit();
+}
+function setEdit(e) {
+  edit = { ...edit, ...e };
+  clearTimeout(editTimer);
+  const fade = { applied: 5000, rejected: 6000, cancelled: 3000 }[edit.state];
+  if (fade) editTimer = setTimeout(() => { edit.state = 'idle'; renderEdit(); }, fade);
+  if (edit.state === 'applied') log(`changed: ${edit.request} (${edit.detail})`);
+  else if (edit.state === 'failed') log(`change failed: ${edit.request}`);
+  else if (edit.state === 'rejected') log(`change not taken: ${edit.detail}`);
+  renderEdit();
+}
+function renderEdit() {
+  const b = $('#ebar'), s = edit.state;
+  if (!s || s === 'idle') { b.style.display = 'none'; return; }
+  const busy = EDIT_BUSY.has(s);
+  const title = {
+    writing: edit.detail === 'logic' ? `Writing the change… scene ${chg.scene.length} lines, logic ${chg.logic.length} lines`
+                                     : `Writing the change… ${chg.scene.length} scene lines`,
+    testing: 'Testing the change headless…',
+    fixing: 'The change hit an error; the model is fixing it…',
+    applying: 'Putting the change into the running world…',
+    applied: `Changed in ${edit.detail}`,
+    failed: 'The change did not work; the world runs on unchanged',
+    rejected: `Not taken: ${edit.detail}`,
+    cancelled: 'Change cancelled',
+  }[s] || s;
+  b.style.display = 'block';
+  b.className = 'ov' + (s === 'applied' ? ' ok' : s === 'failed' || s === 'rejected' ? ' bad' : '');
+  $('#etitle').innerHTML = (busy ? '<span class="spin"></span>' : '') + escapeHtml(title) +
+                           (edit.queue ? ` <span class="k">· ${edit.queue} more waiting</span>` : '');
+  $('#ereq').textContent = edit.request ? `“${edit.request}”` : '';
+  const err = s === 'fixing' || s === 'failed' ? edit.detail : '';
+  $('#edetail').style.display = err ? '' : 'none'; $('#edetail').textContent = err;
+  $('#ecancel').style.display = busy ? '' : 'none';
+  $('#eclose').style.display = busy ? 'none' : '';
+}
+function setEdits(list) {
+  const ol = $('#edits');
+  ol.textContent = '';
+  for (const e of list || []) { const li = document.createElement('li'); li.textContent = e; ol.appendChild(li); }
+  $('#chbox').style.display = (list || []).length ? '' : 'none';
+}
+$('#ecancel').onclick = () => send({ t: 'edit_cancel' });
+$('#eclose').onclick = () => setEdit({ state: 'idle' });
 
 function setRefiner(r) {
   if (!r || !r.state) return;
@@ -300,7 +465,16 @@ function setPhase(p, d) {
   $('#intro').style.display = p === 'empty' ? '' : 'none';
   $('#stop').style.display = BUSY.has(p) && p !== 'starting' ? '' : 'none';
   $('#cross').style.display = p === 'live' ? 'block' : 'none';
-  updateBanner();
+  updateBanner(); updateBar();
+}
+function updateBar() {                     // while a world runs the prompt changes it; "New world" starts over
+  const live = phase === 'live';
+  $('#go').textContent = live ? 'Change' : 'Build';
+  $('#go').title = live ? 'change the running world (it keeps running while the model writes)' : 'build a new world';
+  $('#neww').style.display = live ? '' : 'none';
+  promptEl.placeholder = live
+    ? 'Change the world while it runs, e.g. "behind this wall is a storeroom, its door opens with E"  (press / to type here)'
+    : 'Describe a world, e.g. a small bakery where you can take bread from the shelves';
 }
 function updateBanner() {
   const b = $('#banner'), t = $('#btitle'), dd = $('#bdetail');
@@ -341,7 +515,8 @@ function showWorlds(list) {
     const d = document.createElement('div');
     d.dataset.dir = w.dir;
     d.title = `${w.dir}\n${w.prompt}` + (w.cost != null ? `\n$${w.cost}` : '');
-    d.innerHTML = (w.ok === false ? '<span class="x">✗</span> ' : '') + escapeHtml(w.prompt);
+    d.innerHTML = (w.ok === false ? '<span class="x">✗</span> ' : '') + escapeHtml(w.prompt) +
+                  (w.edits ? ` <span class="k">+${w.edits} change${w.edits > 1 ? 's' : ''}</span>` : '');
     d.onclick = () => send({ t: 'load', dir: w.dir });
     box.appendChild(d);
   }
@@ -350,13 +525,19 @@ function showWorlds(list) {
 function markWorlds() { for (const d of $('#worlds').children) d.classList.toggle('cur', d.dataset.dir === curDir); }
 
 // ------------------------------------------------------------------ prompt + buttons
-function submit(text) {
+function submit(text, mode) {
   text = (text ?? promptEl.value).trim();
   if (!text) return;
-  send({ t: 'prompt', text });
+  mode = mode || (phase === 'live' ? 'edit' : 'prompt');
+  send({ t: mode, text });
   promptEl.blur(); view.focus();
+  if (mode === 'edit') { promptEl.value = ''; lockPointer(); }
+}
+function lockPointer() {                   // back to playing; the browser may refuse without a click, then a click does it
+  try { const r = view.requestPointerLock && view.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
 }
 $('#go').onclick = () => submit();
+$('#neww').onclick = () => submit(undefined, 'prompt');
 $('#stop').onclick = () => send({ t: 'stop' });
 $('#restart').onclick = () => send({ t: 'restart' });
 $('#brestart').onclick = () => send({ t: 'restart' });
@@ -386,8 +567,18 @@ function keyName(c) {
 }
 const typing = e => ['INPUT', 'TEXTAREA'].includes(e.target.tagName);
 addEventListener('keydown', e => {
-  if (e.target === promptEl) { if (e.key === 'Enter') { e.preventDefault(); submit(); } return; }
+  if (e.target === promptEl) {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); }
+    else if (e.key === 'Escape') { promptEl.blur(); view.focus(); if (phase === 'live') lockPointer(); }
+    return;
+  }
   if (typing(e) || e.ctrlKey && e.code !== 'ControlLeft' && e.code !== 'ControlRight' || e.metaKey) return;
+  if (e.code === 'Slash' && phase === 'live') {           // "/" types a change (worlds are not told about this key)
+    e.preventDefault(); held.clear();
+    if (document.pointerLockElement) document.exitPointerLock();
+    promptEl.focus();
+    return;
+  }
   const k = keyName(e.code);
   if (!k) return;
   e.preventDefault();
@@ -396,6 +587,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { const k = keyName(e.code); if (k) held.delete(k); });
 addEventListener('blur', () => held.clear());
+promptEl.addEventListener('focus', () => held.clear());
 view.addEventListener('mousedown', e => {
   if (document.pointerLockElement === view) { if (e.button === 0) clicks++; return; }
   view.focus();
@@ -415,12 +607,26 @@ function drawMap() {
   const c = mctx, w = map.width, h = map.height;
   c.fillStyle = '#0b0b0b'; c.fillRect(0, 0, w, h);
   if (!layout || !layout.kind) return;
-  const W = layout.W, D = layout.D, m = 18;
-  const s = Math.min((w - 2 * m) / W, (h - 2 * m) / D);
-  const ox = (w - W * s) / 2, oy = (h + D * s) / 2;
+  const T = 0.2, rooms = layout.kind === 'room' && layout.rooms && layout.rooms.length ? layout.rooms : null;
+  let bx0 = 0, bz0 = 0, bx1 = layout.W, bz1 = layout.D;       // the main room and every annex fit the map
+  if (rooms) {
+    bx0 = Math.min(...rooms.map(r => r[0])) - T; bz0 = Math.min(...rooms.map(r => r[1])) - T;
+    bx1 = Math.max(...rooms.map(r => r[2])) + T; bz1 = Math.max(...rooms.map(r => r[3])) + T;
+  }
+  const m = 18, BW = bx1 - bx0, BD = bz1 - bz0;
+  const s = Math.min((w - 2 * m) / BW, (h - 2 * m) / BD);
+  const ox = (w - BW * s) / 2 - bx0 * s, oy = (h + BD * s) / 2 + bz0 * s;
   const P = (x, z) => [ox + x * s, oy - z * s];
-  const [x0, y0] = P(0, D);
-  c.fillStyle = rgb(layout.floor); c.fillRect(x0, y0, W * s, D * s);
+  const rect = (x0, z0, x1, z1) => { const [a, b] = P(x0, z1); c.fillRect(a, b, (x1 - x0) * s, (z1 - z0) * s); };
+  if (rooms) {                             // walls, then each floor, then the openings cut through the walls
+    c.fillStyle = '#d8d8d8';
+    for (const r of rooms) rect(r[0] - T, r[1] - T, r[2] + T, r[3] + T);
+    for (const r of rooms) { c.fillStyle = rgb(r[4]); rect(r[0], r[1], r[2], r[3]); }
+    c.fillStyle = rgb(layout.floor);
+    for (const o of layout.holes || []) rect(o[0], o[1], o[2], o[3]);
+  } else {
+    c.fillStyle = rgb(layout.floor); rect(0, 0, layout.W, layout.D);
+  }
   for (const [kind, x, z, pw, pd, yaw, col, solid] of layout.objs) {
     const [cx, cy] = P(x, z);
     c.save(); c.translate(cx, cy); c.rotate(yaw * Math.PI / 180);
@@ -429,8 +635,10 @@ function drawMap() {
     else { c.beginPath(); c.arc(0, 0, pw * s / 2, 0, 2 * Math.PI); c.fill(); }
     c.restore();
   }
-  c.strokeStyle = layout.kind === 'room' ? '#e8e8e8' : 'rgba(232,232,232,.35)'; c.lineWidth = 3;
-  c.strokeRect(x0, y0, W * s, D * s);
+  if (!rooms) {
+    const [x0, y0] = P(0, layout.D);
+    c.strokeStyle = 'rgba(232,232,232,.35)'; c.lineWidth = 3; c.strokeRect(x0, y0, layout.W * s, layout.D * s);
+  }
   if (cam && !overview) {
     const [px, py] = P(cam[0], cam[2]), a = cam[3] * Math.PI / 180, half = cam[5] / 2 * Math.PI / 180;
     c.fillStyle = 'rgba(255, 214, 80, 0.28)';
@@ -459,6 +667,190 @@ setInterval(() => {
   if (BUSY.has(phase)) updateBanner();
   drawMap();
 }, 250);
+
+// ------------------------------------------------------------------ reference debug panel
+const rd = { open: false, q: 0, epoch: null, thumbs: new Map(), urls: [], meta: null, focus: null, shownAt: 0 };
+const RD0 = { qcov: $('#rdqcov').innerHTML, pcov: $('#rdpcov').innerHTML, legend: $('#rdlegend').innerHTML,
+              target: $('#rdc_target').textContent };
+const RD_THUMBS = 400, RD_FORGET = 50;    // originals kept by the page (past 400, down to 350: see rdTrim)
+const pct = (v, d = 1) => v === undefined || v === null ? '-' : (100 * v).toFixed(d) + '%';
+const esc = s => escapeHtml(String(s));
+function rdToggle(on) {
+  rd.open = on; document.body.classList.toggle('rdopen', on); $('#rdbtn').classList.toggle('on', on);
+  send({ t: 'ref', op: 'panel', on });
+  if (on) { rd.thumbs.forEach(u => URL.revokeObjectURL(u)); rd.thumbs.clear(); }
+}
+$('#rdbtn').onclick = () => rdToggle(!rd.open);
+function rdSeg(id, op, conv) {
+  for (const b of document.querySelectorAll(`#${id} button`)) b.onclick = () => {
+    send({ t: 'ref', op, v: conv ? conv(b.dataset.v) : b.dataset.v });
+    for (const o of document.querySelectorAll(`#${id} button`)) o.classList.toggle('on', o === b);
+  };
+}
+rdSeg('rdsrc', 'source'); rdSeg('rdmode', 'pool_mode'); rdSeg('rdhz', 'hz', Number);
+$('#rdfreeze').onclick = () => send({ t: 'ref', op: 'freeze', on: !$('#rdfreeze').classList.contains('on') });
+$('#rdpin').onclick = () => send({ t: 'ref', op: 'pin', on: !$('#rdpin').classList.contains('on'), q: rd.q });
+$('#rdclear').onclick = () => send({ t: 'ref', op: 'clear' });
+$('#rdsave').onclick = () => send({ t: 'ref', op: 'save' });
+$('#rdfull').onclick = () => { $('#rdfull').style.display = 'none'; };
+function rdClear() {                     // forget the shown query, its pictures and numbers, and the thumbnails
+  rd.q = 0; rd.epoch = null; rd.meta = null; rd.focus = null;
+  for (const id of ['target', 'composite', 'mask', 'sources', 'focus_src', 'focus_tgt']) $('#rdi_' + id).removeAttribute('src');
+  $('#rdcards').textContent = ''; $('#rdfocus').style.display = 'none'; $('#rdage').textContent = '';
+  $('#rdqcov').innerHTML = RD0.qcov; $('#rdpcov').innerHTML = RD0.pcov;      // (the next status fills the pool box)
+  $('#rdlegend').innerHTML = RD0.legend; $('#rdc_target').textContent = RD0.target;
+  rd.urls.forEach(u => URL.revokeObjectURL(u)); rd.urls = [];
+  rd.thumbs.forEach(u => URL.revokeObjectURL(u)); rd.thumbs.clear();
+}
+function rdReset(m) {
+  rdClear(); rd.epoch = m.epoch;
+  $('#rdq').textContent = `memory reset (${m.why})`;
+  $('#rdempty').style.display = ''; $('#rdempty').textContent = 'No references yet: the memory starts empty and fills while you move.';
+}
+function rdStatus(m) {
+  // the shown result is of another world / rollout: this page missed the reset (ref_reset only reaches open drawers).
+  // A paused user keeps the last result (the same epoch).
+  if (m.epoch && rd.meta && m.epoch.join() !== rd.meta.epoch.join()) rdReset({ epoch: m.epoch, why: 'new world or rollout' });
+  else if (m.epoch && (!rd.epoch || m.epoch.join() !== rd.epoch.join())) rd.epoch = m.epoch;
+  $('#rdfreeze').classList.toggle('on', m.frozen); $('#rdpin').classList.toggle('on', m.pinned);
+  for (const o of document.querySelectorAll('#rdsrc button')) o.classList.toggle('on', o.dataset.v === m.source);
+  for (const o of document.querySelectorAll('#rdmode button')) o.classList.toggle('on', o.dataset.v === m.pool_mode);
+  const hz = m.stats && m.stats.target_hz;
+  if (typeof hz === 'number') {             // the rate the server runs (set by any page or --ref-hz)
+    const bs = [...document.querySelectorAll('#rdhz button')];
+    for (const o of bs) o.classList.toggle('on', +o.dataset.v === hz);
+    $('#rdhz .k').textContent = bs.some(o => +o.dataset.v === hz) ? 'Hz' : `Hz ${hz}`;
+  }
+  rdPool(m.pool_cov); rdTiming(m.stats);
+  if (!m.live && !rd.meta) $('#rdq').textContent = 'waiting for a running world';
+}
+function rdPool(c) {
+  if (!c || c.pool === undefined) return;
+  const objs = (c.objects || []).map(o => `<span class="${o[1] >= c.target ? 'yes' : 'no'}">${esc(o[0])} ${pct(o[1], 0)}</span>`).join(' · ');
+  const late = !c.area_version || c.area_version[0] !== c.version;   // the area numbers are of an earlier pool
+  const reg = Object.entries(c.regions || {}).map(([g, r]) => `${g} ${r.reached}/${r.n} regions ≥${pct(c.target, 0)} (${pct(r.cov, 0)} of area)`).join(' · ');
+  $('#rdpcov').innerHTML = `<h4>long-term pool → scene surfaces (target ${pct(c.target, 0)} per object / region)</h4>
+    <div><span class="big">${pct(c.eff)}</span> effective · ${pct(c.raw)} raw (all ${c.area_raw ?? '-'} m² of the parts in the scene) ·
+      ${pct(c.eff_good)} at the good tier · <b class="${c.reached ? 'yes' : 'no'}">${c.reached ? 'target reached' : 'target not reached'}</b>${late ? ' <span class="k">(updating)</span>' : ''}</div>
+    <div>${c.pool} frames in the pool${c.counts.full ? ` (<b class="no">full: ${c.counts.full} new frames refused</b>)` : ''} · ${c.window} in the window · ${c.cand} waiting · mode ${esc(c.mode)}${c.frozen ? ' · <b class="no">writes frozen</b>' : ''}</div>
+    <div>objects: ${objs || '—'}</div><div>${reg}</div>
+    <div class="k" title="${esc((c.exclusions || []).join('\n'))}">effective = raw without ${(c.exclusions || []).length} listed exclusions (hover) · joined ${c.counts.joined}, replaced ${c.counts.replaced}, pruned ${c.counts.pruned}, rejected ${c.counts.rejected}${c.counts.degraded ? `, degraded ${c.counts.degraded}` : ''}</div>`;
+}
+function rdTiming(s) {
+  if (!s) return;
+  const f = k => { const v = s.ms[k]; return v ? `${v[0]} / ${v[1]}` : '-'; };
+  $('#rdtime').textContent =
+    `debug ${s.debug_hz} Hz (asked ${s.target_hz}) · main loop ${s.main_tick_hz} Hz · ms mean / p95: capture ${f('capture')} · pool upkeep ${f('pool')} · ` +
+    `query ${f('query')} · jpeg ${f('encode')} · query→shown ${f('e2e')} · main-loop hook ${f('freeze')} · main-loop jpeg wait ${f('main_jpeg_wait')}\n` +
+    `queries ${s.counts.queries}, shown ${s.counts.results}, captures ${s.counts.captures} (dropped ${s.counts.capture_dropped}) · ` +
+    `main-loop jpegs ${s.counts.main_jpegs ?? '-'} (${s.counts.main_jpeg_waits ?? '-'} waited for a worker's) · ` +
+    Object.entries(s.config).map(([k, v]) => `${k} ${v}`).join(' · ');
+}
+function onDebug(hdr, buf, off) {
+  const m = hdr.meta;
+  const cur = !rd.epoch || m.epoch.join() === rd.epoch.join();   // this world and rollout
+  const show = cur && hdr.q > rd.q;                               // a late result never replaces a newer one
+  if (cur && rd.open) {
+    if (show) {
+      rd.q = hdr.q; rd.epoch = m.epoch; rd.meta = m; rd.shownAt = performance.now();
+      rd.urls.forEach(u => URL.revokeObjectURL(u)); rd.urls = [];
+    }
+    const parts = {};
+    for (const [name, len] of hdr.parts) {
+      const bytes = new Uint8Array(buf, off, len);
+      off += len;
+      const url = () => URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+      if (name.startsWith('thumb:')) {         // kept from a late result too: the server sends each one once
+        const k = name.slice(6);
+        if (!rd.thumbs.has(k)) rd.thumbs.set(k, url());
+      } else if (show) { const u = url(); rd.urls.push(u); parts[name] = u; }
+    }
+    if (show) rdShow(m, parts);
+    rdTrim();
+  }
+  send({ t: 'ack', s: 'dbg', f: hdr.q });
+}
+function rdTrim() {                       // the least recently shown originals go, in one batch; the server is told
+  if (rd.thumbs.size <= RD_THUMBS) return;    // (forget_thumbs) and sends them again when a later query needs them
+  const keys = [...rd.thumbs.keys()].slice(0, rd.thumbs.size - RD_THUMBS + RD_FORGET);
+  for (const k of keys) { URL.revokeObjectURL(rd.thumbs.get(k)); rd.thumbs.delete(k); }
+  send({ t: 'ref', op: 'forget_thumbs', keys });
+}
+function rdTotal(qc) {                    // the view total, coloured by the server's own test of it (total_met)
+  if (qc.total_met == null) return `<span class="big">${pct(qc.actual)}</span>`;
+  let v = qc.actual;
+  // missed: floored to the 0.1 % shown and kept below the target (the number comes rounded: 0.94999 as 0.95), so a
+  // missed total never reads as the target
+  if (!qc.total_met && typeof v === 'number') {
+    v = Math.floor(1000 * v + 1e-6);
+    if (typeof qc.target_total === 'number') v = Math.min(v, Math.ceil(1000 * qc.target_total - 1e-6) - 1);
+    v /= 1000;
+  }
+  return `<span class="big ${qc.total_met ? 'yes' : 'no'}">${pct(v)}</span>`;
+}
+function rdShow(m, parts) {
+  for (const id of ['target', 'composite', 'mask', 'sources']) if (parts[id]) $('#rdi_' + id).src = parts[id];
+  const qc = m.query_cov;
+  $('#rdq').textContent = `query #${m.qid} · target frame ${m.f} · t ${m.t.toFixed(2)} s · tick ${m.tick} · epoch ${m.epoch.join('/')} · pool v${m.pool_ver}` +
+                          (m.pinned ? ' · PINNED selection' : '') + ` · ${m.timing.query_ms} ms`;
+  $('#rdc_target').textContent = `target proxy · frame ${m.f}, t ${m.t.toFixed(2)} s · camera x ${m.cam[0].toFixed(2)} z ${m.cam[2].toFixed(2)} yaw ${m.cam[3].toFixed(0)}°`;
+  $('#rdempty').style.display = m.empty ? '' : 'none';
+  if (m.empty) $('#rdempty').textContent = `No references for this view: ${m.empty_why}. The mask is all missing.`;
+  $('#rdlegend').innerHTML = 'source map: ' + (m.refs.length ? m.refs.map((r, i) =>
+    `<span><i class="chip2" style="background:rgb(${r.color})"></i>${esc(r.key)}</span>`).join('') : 'none') +
+    ' <span><i class="chip2" style="background:#282828"></i>none</span>';
+  const gap = new Set(qc.gaps.map(x => x[0]));   // judged by the server's own test (a shown 90% can still be short)
+  const items = qc.items.map(x => `<span class="${gap.has(x[0]) ? 'no' : 'yes'}">${esc(x[0])} ${pct(x[2], 0)}</span>`).join(' · ');
+  $('#rdqcov').innerHTML = `<h4>selected references → current view (target ${pct(qc.target_total, 0)} total, ${pct(qc.target_item, 0)} per object)</h4>
+    <div>${rdTotal(qc)} of the ${m.effective_px} counted px after the warp (all ${m.visible_px} visible: ${pct(qc.actual_raw)}; the ${qc.edge_px} px on surface edges are not counted) · predicted from surface cells ${pct(qc.predicted)} ·
+      <b class="${qc.reached ? 'yes' : 'no'}">${qc.reached ? 'target reached' : 'not reached'}</b>${m.limit_hit ? ' · <b class="no">' +
+        (m.max_refs != null ? `hit the guard of ${esc(m.max_refs)} references` : 'hit the guard on the number of references') + '</b>' : ''}</div>
+    <div>${m.n_refs} reference${m.n_refs === 1 ? '' : 's'} chosen from ${qc.candidates} checked exactly / ${qc.frames_available} earlier frames (${m.window} window, ${m.pool} pool, using ${m.source})</div>
+    <div>objects in view: ${items || '—'}</div>` +
+    (qc.gaps.length ? `<div class="no">gaps: ${qc.gaps.map(x => `${esc(x[0])} ${pct(x[2], 0)}`).join(', ')}</div>` : '') +
+    (qc.too_small.length ? `<div class="k">too small to judge${m.min_item_px != null ? ` (&lt; ${esc(m.min_item_px)} px)` : ''}: ` +
+                           `${qc.too_small.map(x => `${esc(x[0])} ${x[1]} px${x[2] != null && x[2] !== x[1] ? ` (${x[2]} visible)` : ''}`).join(', ')}</div>` : '') +
+    (m.notes.length ? `<div class="k">${esc(m.notes.join('; '))}</div>` : '');
+  const cards = $('#rdcards');
+  cards.textContent = '';
+  for (const r of m.refs) {
+    const d = document.createElement('div');
+    d.className = 'card' + (rd.focus === r.key ? ' focus' : '');
+    const th = rd.thumbs.get(r.key);
+    if (th) { rd.thumbs.delete(r.key); rd.thumbs.set(r.key, th); }     // most recently shown last (rdTrim)
+    d.innerHTML = `<div><i class="chip2" style="background:rgb(${r.color})"></i><b>${esc(r.key)}</b> · ${r.src} · age ${r.age.toFixed(1)} s · frame ${r.f}</div>
+      <div>gives ${pct(r.valid)} of the view · used ${pct(r.used)} · unique ${pct(r.unique)} (${pct(r.unique_ratio, 0)} of what it gives)</div>
+      <div class="k">${r.items.map(x => esc(x[0])).join(', ') || '—'}</div>
+      <div class="pair"><img title="original (click: full size)" ${th ? `src="${th}"` : ''}><img src="${parts[r.img] || ''}" title="warped to the target view"></div>`;
+    d.onclick = ev => {
+      if (ev.target.tagName === 'IMG' && ev.target === d.querySelector('.pair img')) { send({ t: 'ref', op: 'full', key: r.key }); return; }
+      rd.focus = rd.focus === r.key ? null : r.key;
+      send({ t: 'ref', op: 'focus', key: rd.focus });
+      for (const c of cards.children) c.classList.toggle('focus', false);
+      if (rd.focus) d.classList.add('focus');
+    };
+    cards.appendChild(d);
+  }
+  const fr = parts.focus_src && parts.focus_tgt && m.focus;
+  $('#rdfocus').style.display = fr ? '' : 'none';
+  if (fr) { $('#rdi_focus_src').src = parts.focus_src; $('#rdi_focus_tgt').src = parts.focus_tgt; $('#rdc_fsrc').textContent = `source ${m.focus}: the region used in the composite (yellow)`; }
+  if (m.pool_cov) rdPool(m.pool_cov);
+  if (m.stats) rdTiming(m.stats);
+}
+function onDebugFull(hdr, buf, off) {
+  const u = URL.createObjectURL(new Blob([new Uint8Array(buf, off)], { type: 'image/jpeg' }));
+  $('#rdfullimg').onload = () => URL.revokeObjectURL(u);
+  $('#rdfullimg').src = u; $('#rdfullcap').textContent = `original ${hdr.key} · ${hdr.W}×${hdr.H} (proxy frame)`;
+  $('#rdfull').style.display = 'flex';
+  send({ t: 'ack', s: 'dbgfull', f: 0 });
+}
+setInterval(() => {                       // how old the shown query is
+  if (rd.open && rd.meta) {
+    const age = (performance.now() - rd.shownAt) / 1000;
+    $('#rdage').textContent = `· shown ${age.toFixed(1)} s ago`;
+    $('#rdage').className = 'tag' + (age > 2 ? ' warnl' : '');
+  }
+}, 500);
 
 connect();
 </script>

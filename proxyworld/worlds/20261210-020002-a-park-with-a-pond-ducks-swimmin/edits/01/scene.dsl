@@ -1,0 +1,30 @@
+area 24 20 ground=#56834a sky=#9acbea
+start 12 2 0
+cyl pond 12 0.02 11 4.2 0.08 #4b9fc0 solid=0
+cyl pond_edge 12 0 11 4.55 0.12 #8b7950
+box path 12 0.03 3.2 2.2 0.06 5.8 #c6b68a solid=0
+box bench.seat 12 0.48 5.8 2.1 0.12 0.55 #805333
+box bench.leg_left 11.2 0.24 5.8 0.12 0.48 0.12 #4a3429
+box bench.leg_right 12.8 0.24 5.8 0.12 0.48 0.12 #4a3429
+box bench.back 12 0.95 6.05 2.1 0.78 0.12 #805333
+cyl tree_left.trunk 3 0 4 0.28 2.6 #65452c
+sphere tree_left.crown 3 2.7 4 1.5 #39743d
+cyl tree_right.trunk 21 0 5 0.28 2.6 #65452c
+sphere tree_right.crown 21 2.7 5 1.5 #39743d
+cyl tree_far.trunk 5 0 17 0.3 3 #65452c
+sphere tree_far.crown 5 3.1 17 1.7 #39743d
+cyl tree_far_right.trunk 19 0 17 0.3 3 #65452c
+sphere tree_far_right.crown 19 3.1 17 1.7 #39743d
+cyl shrub_left 7 0 7 0.65 0.8 #548142
+cyl shrub_right 17 0 7 0.65 0.8 #548142
+cyl duck1.body 9.6 0.23 10 0.35 0.22 #f1d34f solid=0
+sphere duck1.head 9.6 0.48 10.18 0.18 #f1d34f solid=0
+cyl duck2.body 13 0.23 12.2 0.35 0.22 #f1d34f solid=0
+sphere duck2.head 13 0.48 12.38 0.18 #f1d34f solid=0
+cyl duck3.body 15 0.23 9.8 0.35 0.22 #f1d34f solid=0
+sphere duck3.head 15 0.48 9.98 0.18 #f1d34f solid=0
+cyl campfire.ring 26.18 0.04 8.11 0.65 0.08 #76634c solid=0
+cyl campfire.glow 26.18 0.12 8.11 0.38 0.08 #e75b25 solid=0
+cyl campfire.flame 26.18 0.28 8.11 0.2 0.28 #ffad32 solid=0
+box campfire.log1 26.18 0.14 8.11 0.75 0.12 0.12 #59402a yaw=45
+box campfire.log2 26.18 0.14 8.11 0.75 0.12 0.12 #59402a yaw=-45

@@ -1,0 +1,1 @@
+stands at x=20.58 z=18.60, eyes at y=1.60, facing yaw 219 (0 = toward +z, 90 = toward +x), looking down (pitch -32). The crosshair is on tree_far_right.trunk (object tree_far_right), 2.4 m away, at x=19.30 y=0.31 z=17.01. Near: tree_far_right 0.6 m ahead, cabin_room 3.4 m behind.

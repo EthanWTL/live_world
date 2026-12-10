@@ -10,7 +10,10 @@ the server down:
     <- {"ok": true, "objs": [...all...], "cam": [...], "help": str, "say": [...]}
     -> {"op": "tick", "dt": f, "held": [...], "pressed": [...], "mdx": f, "mdy": f, "click": b, "setcam": [...]?}
     <- {"ok": true, "upd": [...changed objects...], "del": [ids], "cam": [...], "say": [...]}
-    on any error: {"ok": false, "error": "<short traceback pointing at the logic's lines>"}
+    -> {"op": "edit", "scene": str, "code": str, "seed": int}     the running world takes a new scene + logic
+    <- {"ok": true, "objs": [...all...], "cam": [...], "help": str, "say": [...]}      (see World.merge_edit)
+    on any error: {"ok": false, "error": "<short traceback pointing at the logic's lines>"}; a failed edit leaves
+    the running world as it was.
 
 The code is checked before it runs (no imports, no dunder/frame attributes, no eval/exec/open/...), gets
 only math, random and a small set of builtins, and its process has no API keys in its environment.
@@ -32,7 +35,7 @@ import traceback
 from dataclasses import replace
 from pathlib import Path
 
-from .scene import Prim, Scene, parse_color
+from .scene import SHELL_T, Prim, Scene, parse_color
 
 # --------------------------------------------------------------------------- code checks
 FORBIDDEN_NAMES = {"eval", "exec", "compile", "open", "input", "globals", "locals", "vars", "getattr",
@@ -190,12 +193,32 @@ def _ray_hit(o, org, d):
     return max(tn, 0.0)
 
 
+def view_ray(x, y, z, yaw, pitch):
+    """The ray through the center of the player's view: origin, unit direction."""
+    a, p = math.radians(_f(yaw)), math.radians(_f(pitch))
+    return (x, y, z), (math.sin(a) * math.cos(p), math.sin(p), math.cos(a) * math.cos(p))
+
+
+def pick(parts, org, d, max_dist=50.0):
+    """The nearest part along the ray (anything with kind/x/y/z/w/h/d/yaw: Obj, Prim) -> (part, distance) or (None, inf)."""
+    best, hit = max_dist, None
+    for o in parts:
+        t = _ray_hit(o, org, d)
+        if t is not None and t < best:
+            best, hit = t, o
+    return (hit, best) if hit is not None else (None, math.inf)
+
+
+def footprint_dist(x, z, o):
+    """Distance on the floor from (x, z) to the footprint of a part (0 inside)."""
+    qx, qz, inside = _seg_box(x, z, o)
+    return 0.0 if inside else math.hypot(x - qx, z - qz)
+
+
 class World:
     """What the logic gets as `w`. Names: "door" means every part "door.*" (and an object called "door")."""
 
     def __init__(self, scene: Scene):
-        self.kind = scene.kind or "room"
-        self.W, self.D, self.H = scene.W, scene.D, scene.H
         x, z, yaw = scene.start_pose()
         self.cam = Cam(x, 1.6, z, yaw)
         self.t = 0.0
@@ -204,6 +227,37 @@ class World:
         self._objs = {p.id: Obj(p.kind, p.id, p.x, p.y, p.z, p.w, p.h, p.d, p.yaw, p.color, p.solid) for p in scene.prims}
         self._gone = set()
         self._says = []
+        self._set_scene(scene)
+
+    def _set_scene(self, scene: Scene):
+        """What comes from the scene itself: size, the rooms the player can walk in, the walls that hide things."""
+        self.kind = scene.kind or "room"
+        self.W, self.D, self.H = scene.W, scene.D, scene.H
+        self._walk = scene.walk_spec()           # [] for an open area: its border is the W x D rectangle
+        self._walls = [Obj("box", p.id, p.x, p.y, p.z, p.w, p.h, p.d, p.yaw) for p in scene.shell() if p.group == "wall"]
+        self._sig = {p.id: (p.kind, p.x, p.y, p.z, p.w, p.h, p.d, p.yaw, p.color, p.solid) for p in scene.prims}
+
+    def merge_edit(self, scene: Scene, fresh: "World"):
+        """Take an edited scene + logic into the running world. `fresh` is a new World of the edited scene on which the
+        new logic's setup() has run.  The player, the time and w.state stay (new state keys come from fresh); an object
+        keeps its current state unless its scene line changed; new objects come from fresh; objects the edit removed
+        from the scene go; objects the running logic removed stay removed."""
+        changed = {i for i, s in fresh._sig.items() if self._sig.get(i) != s}
+        removed = set(self._sig) - set(fresh._sig)
+        for i, o in fresh._objs.items():
+            if i in changed:
+                self._objs[i] = o
+                self._gone.discard(i)
+            elif i in self._objs:
+                self._objs[i].base = o.base
+            elif i not in self._gone:
+                self._objs[i] = o
+        for i in removed:
+            self._objs.pop(i, None)
+        for k, v in fresh.state.items():
+            self.state.setdefault(k, v)
+        self._says += fresh._says
+        self._set_scene(scene)
 
     # -- lookup
     def has(self, name):
@@ -298,16 +352,14 @@ class World:
 
     def looking_at(self, name, max_dist=3.0):
         targets = {o.id for o in self._group(name)}
-        y, p = math.radians(_f(self.cam.yaw)), math.radians(_f(self.cam.pitch))
-        d = (math.sin(y) * math.cos(p), math.sin(p), math.cos(y) * math.cos(p))
-        org = (self.cam.x, self.cam.y, self.cam.z)
+        org, d = view_ray(self.cam.x, self.cam.y, self.cam.z, self.cam.yaw, self.cam.pitch)
         best, hit = math.inf, None
-        for o in self._objs.values():
+        for o in list(self._objs.values()) + self._walls:       # walls hide what is behind them
             if o.visible:
                 t = _ray_hit(o, org, d)
                 if t is not None and t < best:
-                    best, hit = t, o.id
-        return hit in targets and best <= max_dist
+                    best, hit = t, o
+        return hit is not None and hit.id in targets and hit not in self._walls and best <= max_dist
 
     def collide(self, x, z, r=0.25):
         for _ in range(3):
@@ -333,8 +385,34 @@ class World:
                     x, z = o.x + lx * c + lz * s, o.z - lx * s + lz * c
                 elif dist < r:
                     x, z = qx + dx / dist * r, qz + dz / dist * r
-            x, z = max(r, min(self.W - r, x)), max(r, min(self.D - r, z))
+            x, z = self._keep_in(x, z, r)
         return x, z
+
+    def _keep_in(self, x, z, r):
+        """The nearest point to (x, z) where a body of radius r fits: inside one of the rooms, or in the passage
+        through an opening that reaches the floor (an open area: inside its W x D border)."""
+        if not self._walk:
+            return max(r, min(self.W - r, x)), max(r, min(self.D - r, z))
+        t, rects = SHELL_T, []
+        for s in self._walk:
+            if s[0] == "room":
+                rects.append((s[1] + r, s[2] + r, s[3] - r, s[4] - r))
+            else:                                # the passage: its width minus the body, through the wall and a bit past
+                _, axis, pos, a, b = s
+                if b - a > 2 * r:
+                    lo, hi = pos - r - 0.05, pos + t + r + 0.05
+                    rects.append((a + r, lo, b - r, hi) if axis == "x" else (lo, a + r, hi, b - r))
+        best = None
+        for x0, z0, x1, z1 in rects:
+            if x0 > x1 or z0 > z1:
+                continue
+            px, pz = min(max(x, x0), x1), min(max(z, z0), z1)
+            d = (px - x) ** 2 + (pz - z) ** 2
+            if d == 0.0:
+                return x, z
+            if best is None or d < best[0]:
+                best = (d, px, pz)
+        return (best[1], best[2]) if best else (x, z)
 
 
 # --------------------------------------------------------------------------- worker process
@@ -376,6 +454,28 @@ def worker_main():
                 resp = {"ok": True, "objs": list(prev.values()), "cam": w.cam.wire(),
                         "help": str(g.get("HELP", ""))[:300], "say": w._says, "hud": hud}
                 w._says = []
+            elif op == "edit":
+                if w is None:
+                    raise RuntimeError("no world loaded")
+                new_code = m["code"]
+                try:                             # everything on new objects first: a failure leaves the world as it was
+                    sc = Scene.parse(m["scene"])
+                    fresh = World(sc)
+                    g2 = {"__builtins__": SAFE_BUILTINS, "__name__": "logic", "math": math,
+                          "random": random.Random(m.get("seed", 0))}
+                    exec(compile(check_code(new_code), "<logic>", "exec"), g2)
+                    if callable(g2.get("setup")):
+                        g2["setup"](fresh)
+                except Exception:
+                    resp = {"ok": False, "error": _short_tb(new_code)}
+                else:
+                    w.merge_edit(sc, fresh)
+                    g, code = g2, new_code
+                    prev = {o.id: o.wire() for o in w._objs.values()}
+                    resp = {"ok": True, "objs": list(prev.values()), "cam": w.cam.wire(),
+                            "help": str(g.get("HELP", ""))[:300], "say": w._says, "hud": str(w.hud)[:200]}
+                    hud = resp["hud"]
+                    w._says = []
             elif op == "tick":
                 if w is None:
                     raise RuntimeError("no world loaded")
@@ -446,6 +546,10 @@ class LogicProcess:
     async def load(self, scene, code, seed=0, timeout=5.0):
         return await self.call({"op": "load", "scene": scene, "code": code, "seed": seed}, timeout)
 
+    async def edit(self, scene, code, seed=0, timeout=5.0):
+        """The running world takes a new scene + logic (World.merge_edit); on an error it keeps running as it was."""
+        return await self.call({"op": "edit", "scene": scene, "code": code, "seed": seed}, timeout)
+
     async def tick(self, inp: dict, dt: float, timeout=0.5, setcam=None):
         msg = {"op": "tick", "dt": dt, **inp}
         if setcam:
@@ -468,9 +572,12 @@ def _inp(held=(), pressed=(), mdx=0.0, mdy=0.0, click=False):
     return {"held": list(held), "pressed": list(pressed), "mdx": mdx, "mdy": mdy, "click": click}
 
 
-async def dry_run(scene_text: str, code: str, log_path=None, max_probes=10) -> dict:
-    """Run the logic in a throwaway process: setup, scripted input, then an interaction probe in front of every
-    object the code names (stand 1 m away, look at it, press E, click, press F), then idle ticks.
+async def dry_run(scene_text: str, code: str, log_path=None, max_probes=10, before=None) -> dict:
+    """Run the logic in a throwaway process: setup, scripted input, a check that W walks where the player looks (also
+    at an angle to the room), then an interaction probe in front of every object the code names (stand 1 m away, look
+    at it, press E, click, press F), then idle ticks.
+    before = (scene, code) of the world an edit changes: that world runs a little first and then takes the new scene
+    and logic the way the running world will (op "edit"), so the test covers the switch too.
     Returns {"ok": True, "moved", "says", "probed", "ticks", "ms_per_tick"} or {"ok": False, "error", "stage"}."""
     import time as _time
     try:
@@ -481,7 +588,17 @@ async def dry_run(scene_text: str, code: str, log_path=None, max_probes=10) -> d
     says, ticks, t0 = [], 0, _time.perf_counter()
     doing = "loading (module code and setup)"
     try:
-        r = await p.load(scene_text, code)
+        r = await p.load(*before) if before else None
+        if r is not None and r["ok"]:
+            for inp in [_inp()] * 5 + [_inp(held=["w"])] * 10 + [_inp(mdx=20)] * 5:
+                r = await p.tick(inp, 1 / 30)
+                if not r["ok"]:
+                    break
+        if r is not None and r["ok"]:
+            doing = "switching the running world to the new scene and LOGIC (its setup runs on a fresh copy)"
+            r = await p.edit(scene_text, code)
+        else:                                    # no earlier world, or it does not run: test from the start
+            r = await p.load(scene_text, code)
         if not r["ok"]:
             return {"ok": False, "error": f"while {doing}:\n{r['error']}", "stage": "setup"}
         says += r["say"]
@@ -502,17 +619,42 @@ async def dry_run(scene_text: str, code: str, log_path=None, max_probes=10) -> d
             says += r["say"]
             if doing.startswith("walking forward"):
                 moved = math.hypot(r["cam"][0] - cam0[0], r["cam"][2] - cam0[2])
+        # walking goes where the player looks (the camera's yaw), at an angle to the room as well
+        doing = "walking forward (w held) at an angle"
+        r = await p.tick(_inp(), 1 / 30, setcam=[cam0[0], cam0[1], cam0[2], cam0[3] + 45.0, 0.0])
+        ticks += 1
+        if not r["ok"]:
+            return {"ok": False, "error": f"while {doing}:\n{r['error']}", "stage": "update"}
+        x0, z0, yaw0 = r["cam"][0], r["cam"][2], r["cam"][3]
+        for _ in range(8):
+            r = await p.tick(_inp(held=["w"]), 1 / 30)
+            ticks += 1
+            if not r["ok"]:
+                return {"ok": False, "error": f"while {doing}:\n{r['error']}", "stage": "update"}
+            says += r["say"]
+        ddx, ddz = r["cam"][0] - x0, r["cam"][2] - z0
+        got = math.degrees(math.atan2(ddx, ddz))
+        if math.hypot(ddx, ddz) > 0.12 and abs((got - yaw0 + 180) % 360 - 180) > 60:
+            return {"ok": False, "stage": "update", "error": (
+                f"holding w while looking toward yaw {yaw0 % 360:.0f} moved the player toward yaw {got % 360:.0f} "
+                f"(x {ddx:+.2f}, z {ddz:+.2f}), not forward. yaw 0 looks toward +z and 90 toward +x: forward is "
+                f"(sin(yaw), cos(yaw)) in (x, z), right is (cos(yaw), -sin(yaw)).")}
         sc = Scene.parse(scene_text)
         groups = {}
         for q in sc.prims:
             groups.setdefault(q.group, []).append(q)
         named = [gname for gname in groups if f'"{gname}' in code or f"'{gname}" in code][:max_probes]
-        cx, cz = sc.W / 2, sc.D / 2
+        rooms = sc.rooms()
         for gname in named:
             ps = groups[gname]
             ox = sum(q.x for q in ps) / len(ps)
             oz = sum(q.z for q in ps) / len(ps)
             oy = sum(q.y + q.h / 2 for q in ps) / len(ps)
+            if rooms:                            # stand on the side of the room the object is in
+                q = min(rooms, key=lambda rm: rm.gap(ox, oz))
+                cx, cz = (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2
+            else:
+                cx, cz = sc.W / 2, sc.D / 2
             vx, vz = cx - ox, cz - oz
             n = math.hypot(vx, vz) or 1.0
             ex, ez = ox + vx / n * 1.0, oz + vz / n * 1.0
@@ -548,9 +690,14 @@ class Mirror:
     """The server's copy of the world for the renderer (Renderer accepts it in place of a Scene): the
     automatic shell from the scene header plus the objects, first from the scene lines while they stream
     in, then from the logic process every tick.  `version` bumps on every change, so the renderer re-packs
-    only when something changed."""
+    only when something changed.
+
+    While an edit is being written (begin_preview .. end_preview) the lines it streams are shown on top of the
+    running world: new rooms / openings change the shell, new parts appear, removed ones disappear.  The logic
+    process only learns about them when the finished edit is applied (op "edit")."""
 
     def __init__(self):
+        self.version = 0
         self.reset()
 
     def reset(self):
@@ -558,21 +705,56 @@ class Mirror:
         self.objs: dict[str, Prim] = {}
         self.wires: dict[str, list] = {}        # latest wire state of every object the logic reported
         self._shell = []
-        self.version = 0
+        self.preview = None                      # the scene + the lines of the edit being written
+        self.overlay: dict[str, Prim] = {}       # parts the edit adds (shown before the logic knows them)
+        self.hidden: set = set()                 # parts the edit removes
+        self._pshell = []
+        self._pids = set()
+        self.version += 1                        # never back to an old number: the renderer caches by version
 
     def scene_line(self, line: str) -> bool:
         if not self.header.add_line(line):
             return False
         cmd = line.split()[0].lower()
-        if cmd in ("room", "area"):
+        if cmd in ("room", "area", "annex", "opening", "remove"):
             self._shell = self.header.shell()
-            for p in self.header.prims:                  # the header may have moved them inside the room
-                self.objs[p.id] = replace(p)
+            self.objs = {p.id: replace(p) for p in self.header.prims}   # rooms may have moved parts
         elif cmd in PRIM_CMDS:
             p = self.header.prims[-1]
             self.objs[p.id] = replace(p)
         self.version += 1
         return True
+
+    # -- the edit being written
+    def begin_preview(self, scene_text: str):
+        self.preview = Scene.parse(scene_text)
+        self.overlay, self.hidden, self._pshell = {}, set(), self.preview.shell()
+        self._pids = set()
+        self.version += 1
+
+    def preview_line(self, line: str) -> bool:
+        if self.preview is None:
+            return False
+        sc, toks = self.preview, line.split()
+        if not toks or not sc.add_line(line):
+            return False
+        cmd = toks[0].lower()
+        if cmd == "remove":
+            name = toks[1]
+            self.hidden |= {i for i in self.objs if i == name or i.startswith(name + ".")}
+        elif cmd in PRIM_CMDS:
+            self._pids.add(sc.prims[-1].id)
+        if cmd in ("room", "area", "annex", "opening", "remove"):
+            self._pshell = sc.shell()
+        # (an annex line can move parts that came before it: take them all from the preview scene again)
+        self.overlay = {p.id: replace(p) for p in sc.prims if p.id in self._pids and p.id not in self.objs}
+        self.version += 1
+        return True
+
+    def end_preview(self):
+        if self.preview is not None:
+            self.preview, self.overlay, self.hidden, self._pshell = None, {}, set(), []
+            self.version += 1
 
     def apply(self, upd, dels=()):
         for wl in upd:
@@ -593,20 +775,34 @@ class Mirror:
         self.apply(objs)
         self.version += 1
 
+    def visible(self):
+        """The objects to draw: the running world's, minus what the edit being written removes, plus what it adds."""
+        objs = [p for i, p in self.objs.items() if getattr(p, "visible", True) and i not in self.hidden]
+        return objs + list(self.overlay.values())
+
     def prims_at(self, t=0.0):
-        return self._shell + [p for p in self.objs.values() if getattr(p, "visible", True)], []
+        return (self._pshell if self.preview is not None else self._shell) + self.visible(), []
 
     def sky(self):
         return self.header.sky()
 
     def layout(self):
-        """Footprints for the client's minimap: [kind, x, z, w, d, yaw, [r, g, b], solid]."""
-        room = self.header.kind == "room"
-        return {"kind": self.header.kind, "W": self.header.W, "D": self.header.D,
-                "floor": self.header.colors["floor" if room else "ground"],
-                "objs": [[p.kind, round(p.x, 3), round(p.z, 3), round(p.w, 3), round(p.d, 3), round(p.yaw, 2),
-                          [round(c, 3) for c in p.color], int(p.solid)]
-                         for p in self.objs.values() if getattr(p, "visible", True) and not (room and p.y > 2.0)]}
+        """For the client's minimap: rooms [x0, z0, x1, z1, floor rgb], wall openings [x0, z0, x1, z1] and object
+        footprints [kind, x, z, w, d, yaw, [r, g, b], solid]."""
+        h = self.preview if self.preview is not None else self.header
+        room = h.kind == "room"
+        r3 = lambda v: round(v, 3)
+        rooms = [[r3(q.x0), r3(q.z0), r3(q.x1), r3(q.z1), [r3(c) for c in q.floor]] for q in h.rooms()]
+        holes = []
+        for bd in h._walls() if room else []:
+            for o in bd["holes"]:
+                along = o.x if bd["axis"] == "x" else o.z
+                a, b, p0, p1 = along - o.w / 2, along + o.w / 2, bd["pos"], bd["pos"] + SHELL_T
+                holes.append([r3(a), r3(p0), r3(b), r3(p1)] if bd["axis"] == "x" else [r3(p0), r3(a), r3(p1), r3(b)])
+        return {"kind": h.kind, "W": h.W, "D": h.D, "rooms": rooms, "holes": holes,
+                "floor": h.colors["floor" if room else "ground"],
+                "objs": [[p.kind, r3(p.x), r3(p.z), r3(p.w), r3(p.d), round(p.yaw, 2), [r3(c) for c in p.color], int(p.solid)]
+                         for p in self.visible() if not (room and p.y > 2.0)]}
 
 
 if __name__ == "__main__":

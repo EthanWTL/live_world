@@ -1,0 +1,1 @@
+stands at x=7.18 z=2.45, eyes at y=1.60, facing yaw 155 (0 = toward +z, 90 = toward +x), looking down (pitch -21). The crosshair is on the ground, 4.6 m away, at x=8.96 y=0.00 z=-1.43. Near: picnic 2.0 m behind, tree_left 3.0 m to the right, path 3.7 m to the left, shrub_left 3.9 m behind.

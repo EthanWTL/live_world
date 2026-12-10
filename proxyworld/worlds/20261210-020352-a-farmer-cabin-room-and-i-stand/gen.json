@@ -1,0 +1,45 @@
+{
+ "prompt": "A farmer cabin room and i stand outside",
+ "ok": true,
+ "error": null,
+ "t_generate": 9.33,
+ "t_total": 9.85,
+ "repairs": 0,
+ "cost_usd": 0.00078,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6-luna",
+   "effort": "none",
+   "t_first_token": 0.97,
+   "t_total": 9.33,
+   "aborted": null,
+   "input_tokens": 1653,
+   "cached_tokens": 1636,
+   "output_tokens": 1532,
+   "cost_usd": 0.00078,
+   "tok_per_s": 183.3,
+   "t_scene": 6.77,
+   "scene_lines": 32,
+   "logic_lines": 25
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "The chest opens.",
+    "The chest closes.",
+    "The lantern flickers to life.",
+    "The lantern goes dark."
+   ],
+   "probed": [
+    "chest",
+    "lantern"
+   ],
+   "ticks": 159,
+   "ms_per_tick": 2.9
+  }
+ ]
+}

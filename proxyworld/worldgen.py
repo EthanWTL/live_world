@@ -1,11 +1,12 @@
 """Text -> interactive proxy world: the model writes SCENE + LOGIC, code tests it, the model fixes its own errors.
 
-  python -m proxyworld.worldgen "a cozy bedroom with a sleeping cat" [-o DIR] [--model gpt-6-luna]
+  python -m proxyworld.worldgen "a cozy bedroom with a sleeping cat" [-o DIR] [--model gpt-6.2-sol]
 
 The app (app.py) calls the same make_world() when someone types a prompt.  Harness:
   - one streamed call writes both parts, SCENE first: the scene appears in the viewer while the logic is being written;
-  - a fixed system prompt (prompts/world.txt + the tested example world in prompts/example_study/), so it is cached;
-  - no reasoning tokens by default, no JSON: plain scene lines and plain Python;
+  - a fixed system prompt (prompts/world.txt; with example=True also the tested example world in
+    prompts/example_study/, off by default so the model writes every world from the prompt alone), so it is cached;
+  - a little reasoning (effort low by default, see DEFAULT_MODEL), no JSON: plain scene lines and plain Python;
   - the logic is checked and run headless (runtime.dry_run: scripted input, then E / click / F next to every object it
     names); on an error the model gets the error and its own output back and returns a fixed LOGIC (up to `repairs`);
   - guards: a restarted scene is ignored, an over-long logic stops the stream (no more tokens billed), a refusal
@@ -27,18 +28,70 @@ from .runtime import dry_run
 HERE = Path(__file__).resolve().parent
 PROMPTS = HERE / "prompts"
 WORLDS = HERE / "worlds"
-DEFAULT_MODEL = "gpt-6-luna"        # bench (worldbench.py, 12 prompts): ~10 s and ~$0.001 per world; refuses some
-DEFAULT_FALLBACK = "gpt-5.4-mini"   # prompts at random, those go to the fallback (~13 s, ~$0.011)
+# Default: the most balanced of the models we benched (2026-12, 4 prompts, blind judges; README "Model choice"):
+# gpt-6.2-sol at effort low scored as well as gpt-6.2-astra (9/10) in ~22 s and ~$0.02 per world; gpt-6.1-terra
+# (effort none) ~7/10, gpt-6-luna 2-4/10.  Best quality, slow and more expensive: --model gpt-6.2-sol --effort high.
+DEFAULT_MODEL = "gpt-6.2-sol"
+DEFAULT_EFFORT = "low"
+DEFAULT_FALLBACK = "gpt-5.4-mini"   # used when --model refuses a prompt
 MARK = re.compile(r"^\s*(?:#+\s*)?=+\s*(SCENE|LOGIC)\s*=+\s*$", re.I)
-SCENE_CMDS = ("room", "area", "start", "box", "sphere", "cyl", "cylinder", "move", "spin")
+SCENE_CMDS = ("room", "area", "annex", "opening", "start", "box", "sphere", "cyl", "cylinder", "move", "spin")
+EDIT_CMDS = SCENE_CMDS + ("remove",)
 
 
-def system_prompt() -> str:
+def _scene_key(line: str):
+    """What a scene line defines, so a later line with the same key replaces it: the header, the start, or an id."""
+    toks = line.split()
+    if not toks:
+        return None
+    cmd = toks[0].lower()
+    if cmd in ("room", "area"):
+        return ("header",)
+    if cmd == "start":
+        return ("start",)
+    if cmd in ("box", "sphere", "cyl", "cylinder", "annex", "opening", "move", "spin") and len(toks) > 1:
+        return ("id" if cmd not in ("move", "spin") else cmd, toks[1])
+    return None
+
+
+def merge_scene(scene: str, lines) -> str:
+    """Apply an edit's SCENE lines to a scene: a line for something that exists (same id, the header, the start)
+    replaces it where it is, "remove NAME" deletes it (a whole object: NAME and NAME.*), anything else is added."""
+    out = [ln.strip() for ln in scene.splitlines() if ln.strip()]
+    for ln in lines:
+        s, toks = ln.strip(), ln.split()
+        if not toks:
+            continue
+        if toks[0].lower() == "remove" and len(toks) > 1:
+            name = toks[1]
+            gone = lambda k: k is not None and len(k) == 2 and (k[1] == name or k[1].startswith(name + "."))
+            out = [o for o in out if not gone(_scene_key(o))]
+            continue
+        k = _scene_key(s)
+        i = next((j for j, o in enumerate(out) if k is not None and _scene_key(o) == k), None)
+        if i is None:
+            out.append(s)
+        else:
+            out[i] = s
+    return "\n".join(out) + "\n"
+
+
+def system_prompt(example: bool = False) -> str:
+    """prompts/world.txt; its EXAMPLE section (the world in prompts/example_study/) only with example=True."""
+    text = (PROMPTS / "world.txt").read_text()
+    if not example:
+        return text[:text.index("\nEXAMPLE\n")].rstrip() + "\n"
     ex = PROMPTS / "example_study"
-    return ((PROMPTS / "world.txt").read_text()
-            .replace("{example_prompt}", (ex / "prompt.txt").read_text().strip())
+    return (text.replace("{example_prompt}", (ex / "prompt.txt").read_text().strip())
             .replace("{example_scene}", (ex / "scene.dsl").read_text().strip())
             .replace("{example_logic}", (ex / "logic.py").read_text().strip()))
+
+
+def edit_message(request: str, where: str, history) -> str:
+    """The last user turn of an edit (prompts/edit.txt): where the player is, earlier changes, the change."""
+    hist = "; ".join(f"({i}) {h}" for i, h in enumerate(history, 1)) if history else "none"
+    return ((PROMPTS / "edit.txt").read_text()
+            .replace("{where}", where.strip()).replace("{history}", hist).replace("{request}", request.strip()))
 
 
 def slug(text: str, n=32) -> str:
@@ -74,15 +127,16 @@ class _Stop(Exception):
 
 
 class WorldGen:
-    def __init__(self, model=DEFAULT_MODEL, effort="none", fallback=DEFAULT_FALLBACK, max_tokens=8000,
-                 max_scene_lines=90, max_logic_lines=300, client=None):
+    def __init__(self, model=DEFAULT_MODEL, effort=DEFAULT_EFFORT, fallback=DEFAULT_FALLBACK, max_tokens=8000,
+                 max_scene_lines=90, max_logic_lines=300, client=None, example=False):
         load_env(HERE.parent / ".env")
         import openai
         self.openai = openai
         self.client = client or openai.AsyncOpenAI()
         self.model, self.effort, self.fallback = model, effort, fallback
         self.max_tokens, self.max_scene_lines, self.max_logic_lines = max_tokens, max_scene_lines, max_logic_lines
-        self.system = system_prompt()
+        self.system = system_prompt(example)
+        self.effort_for: dict[str, str] = {}    # models that refused --effort: the lowest value they accept
         self.calls: list[dict] = []
 
     @property
@@ -103,11 +157,20 @@ class WorldGen:
                 raise
 
     async def _call_model(self, model, input, on_line, what):
-        kw = {} if model.startswith(NO_REASONING_PARAM) or not self.effort else {"reasoning": {"effort": self.effort}}
+        effort = self.effort_for.get(model, self.effort)
+        kw = {} if model.startswith(NO_REASONING_PARAM) or not effort else {"reasoning": {"effort": effort}}
         t0 = time.time()
         t_first, buf, text, usage, aborted = None, "", "", None, None
-        stream = await self.client.responses.create(model=model, instructions=self.system, input=input,
-                                                    max_output_tokens=self.max_tokens, stream=True, **kw)
+        try:
+            stream = await self.client.responses.create(model=model, instructions=self.system, input=input,
+                                                        max_output_tokens=self.max_tokens, stream=True, **kw)
+        except self.openai.BadRequestError as e:    # e.g. sol / astra take no effort "none": use the lowest they take
+            ok = re.findall(r"'(\w+)'", str(e).split("Supported values are:", 1)[-1]) if "reasoning.effort" in str(e) else []
+            if not ok or model in self.effort_for:
+                raise
+            self.effort_for[model] = ok[0]
+            print(f"[worldgen] {model} does not take effort {effort!r}; using {ok[0]!r}", flush=True)
+            return await self._call_model(model, input, on_line, what)
         try:
             async for ev in stream:
                 if ev.type == "response.output_text.delta":
@@ -233,11 +296,73 @@ class WorldGen:
         text, stats = await self._call(inp, on_line, "repair", cb)
         return {"code": "\n".join(lines).strip("\n") + "\n", "raw": text, "stats": stats}
 
+    async def edit(self, prompt: str, scene: str, code: str, request: str, where: str = "", history=(),
+                   cb: Callbacks | None = None) -> dict:
+        """Change a running world: the model sees the world as its own earlier answer, then where the player is and
+        what to change, and answers with the SCENE lines that change (streamed to cb.scene_line as they come) and the
+        complete new LOGIC, or no LOGIC when behaviour stays the same.
+        Returns {"scene_lines", "code" (None = keep the old logic), "raw", "stats"}."""
+        cb = cb or Callbacks()
+        st = {}
+
+        def reset():
+            st.update(section=None, scene=[], logic=[])
+
+        def on_line(line):
+            m = MARK.match(line)
+            if m:
+                sec = m.group(1).lower()
+                if sec == st["section"] or (sec == "scene" and st["section"] == "logic"):
+                    raise _Stop(f"a second {sec.upper()} section")
+                st["section"] = sec
+                cb.phase("writing", sec)
+                return
+            s = line.strip()
+            if st["section"] is None:                      # no marker yet: accept scene lines anyway
+                toks = s.split()
+                if not (toks and toks[0].lower() in EDIT_CMDS):
+                    return
+                st["section"] = "scene"
+            if st["section"] == "scene":
+                if not s or s.startswith("```") or s.split()[0].lower() not in EDIT_CMDS:
+                    return
+                if len(st["scene"]) >= self.max_scene_lines:
+                    return
+                st["scene"].append(s)
+                cb.scene_line(s)
+            else:
+                if line.lstrip().startswith("```"):
+                    return
+                if len(st["logic"]) >= self.max_logic_lines:
+                    raise _Stop(f"logic over {self.max_logic_lines} lines")
+                st["logic"].append(line.rstrip())
+                cb.logic_line(line.rstrip())
+
+        class _CB(Callbacks):                              # the fallback model starts from scratch
+            def phase(self, *a):
+                cb.phase(*a)
+
+            def restart(self):
+                reset()
+                cb.restart()
+
+        reset()
+        inp = [{"role": "user", "content": f"World: {prompt}"},
+               {"role": "assistant", "content": f"=== SCENE ===\n{scene.strip()}\n=== LOGIC ===\n{code.strip()}"},
+               {"role": "user", "content": edit_message(request, where, history)}]
+        cb.phase("writing", "scene")
+        text, stats = await self._call(inp, on_line, "edit", _CB())
+        new_code = "\n".join(st["logic"]).strip("\n")
+        stats["scene_lines"], stats["logic_lines"] = len(st["scene"]), len(st["logic"])
+        return {"scene_lines": st["scene"], "code": new_code + "\n" if new_code.strip() else None,
+                "raw": text, "stats": stats}
+
 
 async def test_and_repair(gen: WorldGen, prompt, scene, code, out_dir: Path, cb: Callbacks, repairs=2,
-                          error=None, log_path=None):
+                          error=None, log_path=None, before=None):
     """dry_run the logic; on failure let the model fix it (repairs times). `error` = start with a repair
-    (an error seen live). Returns (ok, code, tests)."""
+    (an error seen live); `before` = (scene, code) of the running world an edit changes (see dry_run).
+    Returns (ok, code, tests)."""
     tests = []
     for attempt in range(repairs + 1):
         if error is not None:
@@ -249,7 +374,7 @@ async def test_and_repair(gen: WorldGen, prompt, scene, code, out_dir: Path, cb:
             code = fix["code"]
             (out_dir / "logic.py").write_text(code)
         cb.phase("testing", f"running the logic headless (try {attempt + 1})")
-        r = await dry_run(scene, code, log_path=log_path)
+        r = await dry_run(scene, code, log_path=log_path, before=before)
         tests.append(r)
         if r["ok"]:
             return True, code, tests
@@ -288,9 +413,10 @@ def main():
     ap.add_argument("-o", "--out", default=None, help="default: proxyworld/worlds/<time>-<slug>")
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--fallback", default=DEFAULT_FALLBACK)
-    ap.add_argument("--effort", default="none")
+    ap.add_argument("--effort", default=DEFAULT_EFFORT)
     ap.add_argument("--repairs", type=int, default=2)
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--example", action="store_true", help="show the model the example world (prompts/example_study)")
     a = ap.parse_args()
 
     class Print(Callbacks):
@@ -304,7 +430,7 @@ def main():
             a.quiet or print("  | " + line, flush=True)
 
     out = Path(a.out) if a.out else new_world_dir(a.prompt)
-    gen = WorldGen(a.model, a.effort, a.fallback)
+    gen = WorldGen(a.model, a.effort, a.fallback, example=a.example)
     r = asyncio.run(make_world(a.prompt, out, gen, Print(), a.repairs))
     s = r["stats"]
     print(json.dumps({k: s[k] for k in ("ok", "error", "t_generate", "t_total", "repairs", "cost_usd")}, indent=1))

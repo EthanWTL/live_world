@@ -1,0 +1,1 @@
+stands at x=13.59 z=1.66, eyes at y=1.60, facing yaw 63 (0 = toward +z, 90 = toward +x), looking ahead (pitch -6). The crosshair is on the ground, 14.2 m away, at x=26.18 y=0.00 z=8.11. Near: path 0.5 m to the left, bench 3.9 m to the left.

@@ -271,7 +271,7 @@ class EdenRefiner(Refiner):
             look = self.looks.get(key)
             if look is None:
                 look = await write_look(app.openai(), app.a.look_model or app.a.model, app.a.fallback, jpg,
-                                        app.prompt, app.scene_text)
+                                        app.prompt, app.scene_text, effort=app.a.effort)
                 app.add_cost(look["cost_usd"])
                 self.looks[key] = look
                 if app.dir:

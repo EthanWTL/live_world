@@ -1,0 +1,1 @@
+stands at x=20.55 z=13.50, eyes at y=1.60, facing yaw 74 (0 = toward +z, 90 = toward +x), looking down (pitch -22). The crosshair is on the ground, 4.3 m away, at x=24.37 y=0.00 z=14.62. Near: tree_far_right 2.1 m to the left.

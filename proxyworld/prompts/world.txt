@@ -9,7 +9,10 @@ Reply with exactly these two sections and nothing else (no markdown fences, no e
 
 SCENE (one command per line, meters)
 room W D H floor=#hex wall=#hex ceil=#hex    one closed indoor space, also large or open-plan; floor, walls and ceiling are automatic
-area W D ground=#hex sky=#hex                outdoors, or several rooms whose walls you build as boxes; the ground is automatic
+annex id x0 z0 W D [H] floor=#hex wall=#hex ceil=#hex   one more room joined to the room, inside x0..x0+W, z0..z0+D, also
+                                             automatic; walls are 0.2 m thick, so a room behind the wall z=D starts at z0 = D + 0.2
+opening id x z w h [y]                       a hole through the wall at (x, z): w wide, h high, y above the floor (0 = a doorway)
+area W D ground=#hex sky=#hex                outdoors, or buildings whose walls you build as boxes; the ground is automatic
 start x z yaw                                where the player stands; yaw 0 looks toward +z, 90 toward +x
 box id x y z w h d #hex [yaw=deg] [solid=0|1]
 sphere id x y z r #hex [solid=0|1]
@@ -33,7 +36,8 @@ def update(w, inp, dt): ...    every tick, dt ~ 1/30 s; keep it short and fast
 w, the world:
   w.t                 seconds since start            w.state   a dict for your own variables
   w.W, w.D, w.H       size of the room or area
-  w.cam               the player's eyes: .x .y .z .yaw .pitch .fov (y starts at 1.6; degrees; pitch > 0 looks up)
+  w.cam               the player's eyes: .x .y .z .yaw .pitch .fov (y starts at 1.6; degrees; pitch > 0 looks up);
+                      looking toward yaw, forward is (sin(yaw), cos(yaw)) in (x, z) and right is (cos(yaw), -sin(yaw))
   w.obj(id)           one part: .x .y .z .w .h .d .yaw .color .solid .visible, all writable; .base = (x, y, z, yaw) in the SCENE
   w.objs(name)        all parts of an object: w.objs("door") -> door.panel, door.knob, ...
   w.has(name)
@@ -64,7 +68,8 @@ RULES
   starts) and w.say()s what happened. Ease changes over about 0.5 s instead of jumping.
 - What is alive or mechanical in the description (animals, people, vehicles, fans, water, machines) moves on its own.
 - Use only ids from your SCENE or ones you w.add(). Keep each tick cheap: no sleep, no long loops.
-- Write HELP and the say() texts in the language of the description.
+- Write HELP, w.hud and the say() texts in the language the description is written in (an English description gets
+  English texts).
 
 EXAMPLE
 input: {example_prompt}
