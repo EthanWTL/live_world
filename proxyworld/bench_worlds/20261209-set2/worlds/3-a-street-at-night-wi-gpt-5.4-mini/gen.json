@@ -1,0 +1,46 @@
+{
+ "prompt": "a street at night with cars driving by, a traffic light and a shop you can enter",
+ "ok": true,
+ "error": null,
+ "t_generate": 13.25,
+ "t_total": 13.36,
+ "repairs": 0,
+ "cost_usd": 0.01252,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-5.4-mini",
+   "effort": "none",
+   "t_first_token": 0.48,
+   "t_total": 13.25,
+   "aborted": null,
+   "input_tokens": 3296,
+   "cached_tokens": 0,
+   "output_tokens": 2232,
+   "cost_usd": 0.01252,
+   "tok_per_s": 174.8,
+   "t_scene": 8.54,
+   "scene_lines": 46,
+   "logic_lines": 60
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "Red, yellow, green. The light is changing.",
+    "Red, yellow, green. The light is changing."
+   ],
+   "probed": [
+    "shop",
+    "traffic",
+    "car1",
+    "car2",
+    "car3"
+   ],
+   "ticks": 168,
+   "ms_per_tick": 0.57
+  }
+ ]
+}

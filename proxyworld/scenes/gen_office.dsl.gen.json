@@ -1,0 +1,21 @@
+{
+ "prompt": "an open-plan office where two people walk between desks",
+ "model": "gpt-5.4-mini",
+ "effort": "none",
+ "t_first_token": 1.35,
+ "t_first_prim": 1.92,
+ "t_total": 9.32,
+ "lines": 42,
+ "prims": 39,
+ "moving": [
+  "people"
+ ],
+ "warnings": [],
+ "aborted": null,
+ "input_tokens": 1176,
+ "output_tokens": 1425,
+ "cached_tokens": 0,
+ "reasoning_tokens": 0,
+ "tok_per_s": 178.9,
+ "cost_usd": 0.00729
+}

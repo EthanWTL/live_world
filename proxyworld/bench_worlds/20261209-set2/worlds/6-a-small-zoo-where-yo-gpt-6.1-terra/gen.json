@@ -1,0 +1,57 @@
+{
+ "prompt": "a small zoo where you can feed the animals",
+ "ok": true,
+ "error": null,
+ "t_generate": 21.88,
+ "t_total": 21.99,
+ "repairs": 0,
+ "cost_usd": 0.00986,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6.1-terra",
+   "effort": "none",
+   "t_first_token": 0.6,
+   "t_total": 21.88,
+   "aborted": null,
+   "input_tokens": 3287,
+   "cached_tokens": 3269,
+   "output_tokens": 1935,
+   "cost_usd": 0.00986,
+   "tok_per_s": 90.9,
+   "t_scene": 10.8,
+   "scene_lines": 32,
+   "logic_lines": 64
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "Collect food from the kiosk first.",
+    "Collect food from the kiosk first.",
+    "Collect food from the kiosk first.",
+    "Collect food from the kiosk first.",
+    "Collect food from the kiosk first.",
+    "Collect food from the kiosk first.",
+    "Collect food from the kiosk first.",
+    "Collect food from the kiosk first.",
+    "You collect two portions of animal food.",
+    "You collect two portions of animal food.",
+    "You collect two portions of animal food.",
+    "You collect two portions of animal food."
+   ],
+   "probed": [
+    "lion_fence",
+    "deer_fence",
+    "lion",
+    "deer",
+    "kiosk",
+    "food"
+   ],
+   "ticks": 174,
+   "ms_per_tick": 0.52
+  }
+ ]
+}

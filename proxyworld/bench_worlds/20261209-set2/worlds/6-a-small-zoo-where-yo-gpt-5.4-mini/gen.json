@@ -1,0 +1,55 @@
+{
+ "prompt": "a small zoo where you can feed the animals",
+ "ok": true,
+ "error": null,
+ "t_generate": 16.83,
+ "t_total": 17.08,
+ "repairs": 0,
+ "cost_usd": 0.01482,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-5.4-mini",
+   "effort": "none",
+   "t_first_token": 0.35,
+   "t_total": 16.83,
+   "aborted": null,
+   "input_tokens": 3287,
+   "cached_tokens": 3072,
+   "output_tokens": 3207,
+   "cost_usd": 0.01482,
+   "tok_per_s": 194.5,
+   "t_scene": 10.32,
+   "scene_lines": 61,
+   "logic_lines": 60
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "You scoop up three servings of animal feed.",
+    "You scoop up three servings of animal feed.",
+    "The goat munches the feed and nudges the fence.",
+    "The goat munches the feed and nudges the fence.",
+    "You scoop up three servings of animal feed.",
+    "You scoop up three servings of animal feed.",
+    "The goat munches the feed and nudges the fence.",
+    "The goat munches the feed and nudges the fence.",
+    "The monkey grabs the snack and chatters happily."
+   ],
+   "probed": [
+    "kiosk",
+    "pond",
+    "goat",
+    "feed",
+    "deer",
+    "monkey",
+    "penguin"
+   ],
+   "ticks": 180,
+   "ms_per_tick": 1.21
+  }
+ ]
+}

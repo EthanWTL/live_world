@@ -1,0 +1,70 @@
+=== SCENE ===
+area 16 18 ground=#78a65c sky=#a9d9f2
+start 8 1.5 0
+cyl pond.water 8 0.01 11 3.5 0.06 #579fbd solid=0
+cyl pond.center 8 0.07 11 2.8 0.01 #64b2c9 solid=0
+box bench.seat 8 0.44 5.2 1.8 0.09 0.48 #986c42
+box bench.back 8 0.53 4.98 1.8 0.55 0.08 #986c42
+box bench.leg_l 7.3 0 5.2 0.1 0.44 0.4 #45443e
+box bench.leg_r 8.7 0 5.2 0.1 0.44 0.4 #45443e
+box path.main 8 0.005 3 2.2 0.015 6 #cbbf9d solid=0
+cyl tree1.trunk 2.4 0 4 0.23 2.4 #76553a
+sphere tree1.crown 2.4 2.2 4 1.15 #397b42 solid=0
+cyl tree2.trunk 13.3 0 5 0.25 2.6 #76553a
+sphere tree2.crown 13.3 2.3 5 1.25 #478747 solid=0
+cyl tree3.trunk 2.4 0 14.5 0.24 2.5 #76553a
+sphere tree3.crown 2.4 2.2 14.5 1.2 #3d8044 solid=0
+cyl tree4.trunk 13.5 0 15 0.23 2.4 #76553a
+sphere tree4.crown 13.5 2.2 15 1.15 #438444 solid=0
+cyl reeds1.stem 4.5 0 10 0.08 0.8 #71944c solid=0
+cyl reeds1.tip 4.5 0.8 10 0.07 0.25 #806442 solid=0
+cyl reeds2.stem 11.5 0 12 0.08 0.75 #71944c solid=0
+cyl reeds2.tip 11.5 0.75 12 0.07 0.25 #806442 solid=0
+box duck1.body 7 0.07 11 0.42 0.22 0.62 #eee9d9 solid=0
+sphere duck1.head 7 0.23 11.25 0.13 #f3eee0 solid=0
+box duck1.beak 7 0.29 11.4 0.13 0.05 0.16 #e6a23c solid=0
+box duck2.body 9 0.07 12 0.42 0.22 0.62 #aa7950 solid=0
+sphere duck2.head 9 0.23 12.25 0.13 #617c4a solid=0
+box duck2.beak 9 0.29 12.4 0.13 0.05 0.16 #dfaa44 solid=0
+box duck3.body 8 0.07 9.5 0.42 0.22 0.62 #dbd2bd solid=0
+sphere duck3.head 8 0.23 9.75 0.13 #e6dcc6 solid=0
+box duck3.beak 8 0.29 9.9 0.13 0.05 0.16 #df9d3c solid=0
+cyl flowers.stem 5 0 6.5 0.025 0.3 #4c8746 solid=0
+sphere flowers.bloom 5 0.3 6.5 0.1 #f0d16b solid=0
+=== LOGIC ===
+HELP = "WASD walk, Shift run, mouse or arrows look. E or click: watch the ducks or sit on the bench."
+
+def setup(w):
+    w.state.update(sitting=False, ducks=0.0, target=0.0, seat=0.0, notice=0.0)
+
+def update(w, inp, dt):
+    c, h, st = w.cam, inp.held, w.state
+    c.yaw += inp.mouse_dx * 0.15 + (("right" in h) - ("left" in h)) * 90 * dt
+    c.pitch = max(-80, min(80, c.pitch - inp.mouse_dy * 0.15 +
+                           (("up" in h) - ("down" in h)) * 60 * dt))
+    f, s = ("w" in h) - ("s" in h), ("d" in h) - ("a" in h)
+    if (f or s) and not st["sitting"]:
+        step = (2.8 if "shift" in h else 1.4) * dt / math.hypot(f, s)
+        a = math.radians(c.yaw)
+        c.x, c.z = w.collide(c.x + step * (f * math.sin(a) + s * math.cos(a)),
+                             c.z + step * (f * math.cos(a) - s * math.sin(a)))
+    if "e" in inp.pressed or inp.click:
+        if w.looking_at("bench", 3) or w.near("bench", 1.1):
+            st["sitting"] = not st["sitting"]
+            st["target"] = 1.0 if st["sitting"] else 0.0
+            w.say("You sit and enjoy the pond." if st["sitting"] else "You stand up.")
+        elif (w.looking_at("duck1", 5) or w.looking_at("duck2", 5)
+              or w.looking_at("duck3", 5)):
+            st["notice"] = 3.0
+            w.say("The ducks paddle closer to investigate.")
+    st["seat"] += max(-2 * dt, min(2 * dt, st["target"] - st["seat"]))
+    c.y = 1.6 - 0.5 * st["seat"]
+    st["notice"] = max(0, st["notice"] - dt)
+    st["ducks"] += dt * 0.35
+    for i, name in enumerate(("duck1", "duck2", "duck3")):
+        a = st["ducks"] + i * 2.1
+        radius = 1.15 if st["notice"] > 0 else 2.0
+        x = 8 + radius * math.cos(a)
+        z = 11 + radius * math.sin(a)
+        w.place(name, x, z, math.degrees(math.atan2(-math.sin(a), math.cos(a))),
+                dy=0.025 * (1 + math.sin(w.t * 4 + i)))

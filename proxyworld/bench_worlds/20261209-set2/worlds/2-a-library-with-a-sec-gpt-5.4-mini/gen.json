@@ -1,0 +1,53 @@
+{
+ "prompt": "a library with a secret bookshelf door",
+ "ok": true,
+ "error": null,
+ "t_generate": 15.73,
+ "t_total": 15.87,
+ "repairs": 0,
+ "cost_usd": 0.01374,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-5.4-mini",
+   "effort": "none",
+   "t_first_token": 0.66,
+   "t_total": 15.73,
+   "aborted": null,
+   "input_tokens": 3285,
+   "cached_tokens": 3072,
+   "output_tokens": 2966,
+   "cost_usd": 0.01374,
+   "tok_per_s": 196.8,
+   "t_scene": 12.84,
+   "scene_lines": 68,
+   "logic_lines": 31
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 0.73,
+   "says": [
+    "The reading lamp glows warm.",
+    "The reading lamp clicks off.",
+    "The reading lamp glows warm.",
+    "The reading lamp clicks off.",
+    "A hidden passage opens behind the shelf.",
+    "The secret bookshelf closes.",
+    "A hidden passage opens behind the shelf.",
+    "The secret bookshelf closes.",
+    "A hidden passage opens behind the shelf.",
+    "The secret bookshelf closes."
+   ],
+   "probed": [
+    "lamp",
+    "secret_shelf",
+    "secret_door",
+    "exit_hallway"
+   ],
+   "ticks": 162,
+   "ms_per_tick": 0.71
+  }
+ ]
+}

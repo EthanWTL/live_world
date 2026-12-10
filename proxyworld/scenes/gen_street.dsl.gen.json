@@ -1,0 +1,23 @@
+{
+ "prompt": "a city street intersection with cars driving and people on the sidewalk",
+ "model": "gpt-5.4-mini",
+ "effort": "none",
+ "t_first_token": 1.28,
+ "t_first_prim": 1.71,
+ "t_total": 10.72,
+ "lines": 54,
+ "prims": 48,
+ "moving": [
+  "car1",
+  "car2",
+  "car3",
+  "car4"
+ ],
+ "warnings": [],
+ "input_tokens": 1165,
+ "output_tokens": 1501,
+ "cached_tokens": 0,
+ "reasoning_tokens": 0,
+ "tok_per_s": 159.0,
+ "cost_usd": 0.00763
+}

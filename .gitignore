@@ -1,0 +1,5 @@
+.env
+demos/
+proxyworld/runs/
+__pycache__/
+*.pyc

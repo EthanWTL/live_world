@@ -1,0 +1,52 @@
+{
+ "prompt": "a library with a secret bookshelf door",
+ "ok": true,
+ "error": null,
+ "t_generate": 12.47,
+ "t_total": 12.58,
+ "repairs": 0,
+ "cost_usd": 0.00139,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6-luna",
+   "effort": "none",
+   "t_first_token": 0.47,
+   "t_total": 12.47,
+   "aborted": null,
+   "input_tokens": 3285,
+   "cached_tokens": 0,
+   "output_tokens": 2117,
+   "cost_usd": 0.00139,
+   "tok_per_s": 176.5,
+   "t_scene": 8.91,
+   "scene_lines": 47,
+   "logic_lines": 36
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "You take the rare book.",
+    "The hidden bookshelf swings open.",
+    "The bookshelf closes.",
+    "The hidden bookshelf swings open.",
+    "The bookshelf closes.",
+    "The desk lamp flickers on.",
+    "The lamp goes dark."
+   ],
+   "probed": [
+    "left",
+    "right",
+    "secret",
+    "secret_door",
+    "lamp",
+    "book"
+   ],
+   "ticks": 174,
+   "ms_per_tick": 0.55
+  }
+ ]
+}

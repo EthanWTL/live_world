@@ -1,0 +1,21 @@
+{
+ "prompt": "a bedroom with a sleeping cat and a ceiling fan",
+ "model": "gpt-5.4-mini",
+ "effort": "none",
+ "t_first_token": 1.34,
+ "t_first_prim": 1.88,
+ "t_total": 7.8,
+ "lines": 36,
+ "prims": 33,
+ "moving": [
+  "fan"
+ ],
+ "warnings": [],
+ "aborted": null,
+ "input_tokens": 1173,
+ "output_tokens": 1154,
+ "cached_tokens": 1024,
+ "reasoning_tokens": 0,
+ "tok_per_s": 178.5,
+ "cost_usd": 0.00538
+}

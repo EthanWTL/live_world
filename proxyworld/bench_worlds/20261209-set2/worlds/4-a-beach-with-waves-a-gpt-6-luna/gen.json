@@ -1,0 +1,66 @@
+{
+ "prompt": "a beach with waves, a beach ball you can kick and seagulls flying",
+ "ok": true,
+ "error": null,
+ "t_generate": 10.04,
+ "t_total": 14.89,
+ "repairs": 1,
+ "cost_usd": 0.00169,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6-luna",
+   "effort": "none",
+   "t_first_token": 0.29,
+   "t_total": 10.04,
+   "aborted": null,
+   "input_tokens": 3294,
+   "cached_tokens": 3269,
+   "output_tokens": 1818,
+   "cost_usd": 0.00094,
+   "tok_per_s": 186.3,
+   "t_scene": 4.08,
+   "scene_lines": 24,
+   "logic_lines": 59
+  },
+  {
+   "what": "repair",
+   "model": "gpt-6-luna",
+   "effort": "none",
+   "t_first_token": 0.28,
+   "t_total": 4.68,
+   "aborted": null,
+   "input_tokens": 5193,
+   "cached_tokens": 3291,
+   "output_tokens": 1045,
+   "cost_usd": 0.00075,
+   "tok_per_s": 237.6
+  }
+ ],
+ "tests": [
+  {
+   "ok": false,
+   "error": "while idle:\n  logic line 56, in update: if \"wing_l\" in part:\nTypeError: argument of type 'Obj' is not iterable",
+   "stage": "update"
+  },
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "Kicked! The beach ball bounces away.",
+    "Kicked! The beach ball bounces away.",
+    "A little sand trickles from the bucket.",
+    "A little sand trickles from the bucket."
+   ],
+   "probed": [
+    "ball",
+    "gull1",
+    "gull2",
+    "gull3",
+    "bucket"
+   ],
+   "ticks": 168,
+   "ms_per_tick": 0.49
+  }
+ ]
+}

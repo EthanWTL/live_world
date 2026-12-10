@@ -1,0 +1,47 @@
+{
+ "prompt": "a street at night with cars driving by, a traffic light and a shop you can enter",
+ "ok": true,
+ "error": null,
+ "t_generate": 22.18,
+ "t_total": 22.29,
+ "repairs": 0,
+ "cost_usd": 0.01305,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6.1-terra",
+   "effort": "none",
+   "t_first_token": 0.7,
+   "t_total": 22.18,
+   "aborted": null,
+   "input_tokens": 3296,
+   "cached_tokens": 0,
+   "output_tokens": 1951,
+   "cost_usd": 0.01305,
+   "tok_per_s": 90.8,
+   "t_scene": 13.9,
+   "scene_lines": 38,
+   "logic_lines": 38
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "The shop door opens.",
+    "The shop door closes.",
+    "The traffic signal changes.",
+    "The traffic signal changes."
+   ],
+   "probed": [
+    "door",
+    "signal",
+    "car1",
+    "car2"
+   ],
+   "ticks": 162,
+   "ms_per_tick": 0.5
+  }
+ ]
+}

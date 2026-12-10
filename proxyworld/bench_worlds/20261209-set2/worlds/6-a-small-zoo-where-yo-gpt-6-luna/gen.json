@@ -1,0 +1,48 @@
+{
+ "prompt": "a small zoo where you can feed the animals",
+ "ok": true,
+ "error": null,
+ "t_generate": 9.66,
+ "t_total": 9.77,
+ "repairs": 0,
+ "cost_usd": 0.0009,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6-luna",
+   "effort": "none",
+   "t_first_token": 0.31,
+   "t_total": 9.66,
+   "aborted": null,
+   "input_tokens": 3287,
+   "cached_tokens": 3269,
+   "output_tokens": 1723,
+   "cost_usd": 0.0009,
+   "tok_per_s": 184.3,
+   "t_scene": 5.79,
+   "scene_lines": 32,
+   "logic_lines": 47
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "You feed the goat! It happily munches.",
+    "You feed the goat! It happily munches.",
+    "You feed the duck! It happily munches.",
+    "No treats left. The animals are still enjoying the zoo.",
+    "No treats left. The animals are still enjoying the zoo.",
+    "No treats left. The animals are still enjoying the zoo."
+   ],
+   "probed": [
+    "goat",
+    "duck",
+    "rabbit"
+   ],
+   "ticks": 156,
+   "ms_per_tick": 0.57
+  }
+ ]
+}

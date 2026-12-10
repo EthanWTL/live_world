@@ -1,0 +1,53 @@
+{
+ "prompt": "a living room where you can turn on the TV and fish swim in an aquarium",
+ "ok": true,
+ "error": null,
+ "t_generate": 9.41,
+ "t_total": 9.57,
+ "repairs": 0,
+ "cost_usd": 0.00116,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6-luna",
+   "effort": "none",
+   "t_first_token": 0.55,
+   "t_total": 9.41,
+   "aborted": null,
+   "input_tokens": 3294,
+   "cached_tokens": 0,
+   "output_tokens": 1671,
+   "cost_usd": 0.00116,
+   "tok_per_s": 188.7,
+   "t_scene": 6.35,
+   "scene_lines": 33,
+   "logic_lines": 32
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 0.45,
+   "says": [
+    "The TV flickers on.",
+    "The TV goes dark.",
+    "The TV flickers on.",
+    "The TV goes dark.",
+    "Colorful fish glide through the clear blue water.",
+    "Colorful fish glide through the clear blue water.",
+    "Colorful fish glide through the clear blue water.",
+    "Colorful fish glide through the clear blue water.",
+    "Colorful fish glide through the clear blue water.",
+    "Colorful fish glide through the clear blue water."
+   ],
+   "probed": [
+    "tv",
+    "aquarium",
+    "fish_a",
+    "fish_b"
+   ],
+   "ticks": 162,
+   "ms_per_tick": 0.86
+  }
+ ]
+}

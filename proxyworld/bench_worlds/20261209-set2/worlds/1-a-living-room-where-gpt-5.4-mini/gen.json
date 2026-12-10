@@ -1,0 +1,45 @@
+{
+ "prompt": "a living room where you can turn on the TV and fish swim in an aquarium",
+ "ok": true,
+ "error": null,
+ "t_generate": 12.98,
+ "t_total": 13.11,
+ "repairs": 0,
+ "cost_usd": 0.01082,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-5.4-mini",
+   "effort": "none",
+   "t_first_token": 1.24,
+   "t_total": 12.98,
+   "aborted": null,
+   "input_tokens": 3294,
+   "cached_tokens": 1920,
+   "output_tokens": 2143,
+   "cost_usd": 0.01082,
+   "tok_per_s": 182.6,
+   "t_scene": 8.71,
+   "scene_lines": 41,
+   "logic_lines": 49
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.27,
+   "says": [
+    "You turn the TV on.",
+    "You turn the TV off."
+   ],
+   "probed": [
+    "tv",
+    "fish1",
+    "fish2",
+    "fish3"
+   ],
+   "ticks": 162,
+   "ms_per_tick": 0.68
+  }
+ ]
+}

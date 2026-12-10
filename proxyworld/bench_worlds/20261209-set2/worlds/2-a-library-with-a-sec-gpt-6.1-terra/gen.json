@@ -1,0 +1,51 @@
+{
+ "prompt": "a library with a secret bookshelf door",
+ "ok": true,
+ "error": null,
+ "t_generate": 19.75,
+ "t_total": 19.85,
+ "repairs": 0,
+ "cost_usd": 0.00867,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6.1-terra",
+   "effort": "none",
+   "t_first_token": 1.03,
+   "t_total": 19.75,
+   "aborted": null,
+   "input_tokens": 3285,
+   "cached_tokens": 3269,
+   "output_tokens": 1699,
+   "cost_usd": 0.00867,
+   "tok_per_s": 90.8,
+   "t_scene": 12.89,
+   "scene_lines": 34,
+   "logic_lines": 39
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "You open the library book.",
+    "You open the library book.",
+    "The reading lamp glows.",
+    "The reading lamp goes dark.",
+    "The red book releases a hidden bookshelf door.",
+    "Step away from the shelf before closing it.",
+    "You find a journal in the secret room."
+   ],
+   "probed": [
+    "book",
+    "lamp",
+    "secret_door",
+    "trigger",
+    "journal"
+   ],
+   "ticks": 168,
+   "ms_per_tick": 0.46
+  }
+ ]
+}

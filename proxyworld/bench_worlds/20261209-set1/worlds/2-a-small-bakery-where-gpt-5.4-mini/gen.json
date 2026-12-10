@@ -1,0 +1,43 @@
+{
+ "prompt": "a small bakery where you can take bread from the shelves",
+ "ok": true,
+ "error": null,
+ "t_generate": 16.04,
+ "t_total": 16.19,
+ "repairs": 0,
+ "cost_usd": 0.01407,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-5.4-mini",
+   "effort": "none",
+   "t_first_token": 1.06,
+   "t_total": 16.04,
+   "aborted": null,
+   "input_tokens": 3264,
+   "cached_tokens": 3072,
+   "output_tokens": 3043,
+   "cost_usd": 0.01407,
+   "tok_per_s": 203.2,
+   "t_scene": 13.46,
+   "scene_lines": 71,
+   "logic_lines": 34
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "You take a loaf of bread."
+   ],
+   "probed": [
+    "shelf",
+    "rack",
+    "sign"
+   ],
+   "ticks": 156,
+   "ms_per_tick": 0.84
+  }
+ ]
+}

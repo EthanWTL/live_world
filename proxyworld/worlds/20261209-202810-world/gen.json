@@ -1,0 +1,48 @@
+{
+ "prompt": "\u4e00\u4e2a\u6709\u732b\u548c\u9c7c\u7f38\u7684\u5ba2\u5385\uff0c\u53ef\u4ee5\u5f00\u7535\u89c6\uff0c\u732b\u4f1a\u8d70\u6765\u8d70\u53bb",
+ "ok": true,
+ "error": null,
+ "t_generate": 10.73,
+ "t_total": 10.94,
+ "repairs": 0,
+ "cost_usd": 0.00086,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6-luna",
+   "effort": "none",
+   "t_first_token": 1.55,
+   "t_total": 10.73,
+   "aborted": null,
+   "input_tokens": 3298,
+   "cached_tokens": 3269,
+   "output_tokens": 1654,
+   "cost_usd": 0.00086,
+   "tok_per_s": 180.3,
+   "t_scene": 7.57,
+   "scene_lines": 34,
+   "logic_lines": 35
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "\u7535\u89c6\u6253\u5f00\u4e86\u3002",
+    "\u7535\u89c6\u5173\u6389\u4e86\u3002",
+    "\u7535\u89c6\u6253\u5f00\u4e86\u3002",
+    "\u7535\u89c6\u5173\u6389\u4e86\u3002",
+    "\u7535\u89c6\u6253\u5f00\u4e86\u3002",
+    "\u7535\u89c6\u5173\u6389\u4e86\u3002"
+   ],
+   "probed": [
+    "tv",
+    "fish_tank",
+    "cat"
+   ],
+   "ticks": 156,
+   "ms_per_tick": 0.97
+  }
+ ]
+}

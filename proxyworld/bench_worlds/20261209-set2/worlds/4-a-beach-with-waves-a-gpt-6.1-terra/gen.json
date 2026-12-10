@@ -1,0 +1,51 @@
+{
+ "prompt": "a beach with waves, a beach ball you can kick and seagulls flying",
+ "ok": true,
+ "error": null,
+ "t_generate": 21.76,
+ "t_total": 21.87,
+ "repairs": 0,
+ "cost_usd": 0.00979,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6.1-terra",
+   "effort": "none",
+   "t_first_token": 0.56,
+   "t_total": 21.76,
+   "aborted": null,
+   "input_tokens": 3294,
+   "cached_tokens": 3269,
+   "output_tokens": 1921,
+   "cost_usd": 0.00979,
+   "tok_per_s": 90.6,
+   "t_scene": 11.61,
+   "scene_lines": 33,
+   "logic_lines": 49
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "You kick the beach ball!",
+    "You kick the beach ball!",
+    "You kick the beach ball!",
+    "You kick the beach ball!"
+   ],
+   "probed": [
+    "wave1",
+    "wave2",
+    "wave3",
+    "wave4",
+    "ball",
+    "gull1",
+    "gull2",
+    "gull3"
+   ],
+   "ticks": 186,
+   "ms_per_tick": 0.49
+  }
+ ]
+}

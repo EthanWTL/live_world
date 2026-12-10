@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>proxyworld</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; height: 100vh; display: flex; background: #101010; color: #d8d8d8;
+         font: 13px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+  #main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-content: safe center; justify-content: safe center;
+          gap: 10px; padding: 10px; overflow: auto; }
+  .pane { display: flex; flex-direction: column; gap: 4px; max-width: 100%; }
+  .pane .label { color: #8a8a8a; font-size: 12px; }
+  canvas.stream { background: #000; max-width: 100%; max-height: calc(100vh - 48px); width: auto; height: auto;
+                  border-radius: 4px; outline: none; }
+  #main.two canvas.stream { max-height: calc(50vh - 44px); }
+  #view { cursor: crosshair; }
+  #side { width: 330px; flex: none; padding: 12px; background: #181818; border-left: 1px solid #262626;
+          overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  #status { font-weight: 600; }
+  #status.ok { color: #7ccf7c; } #status.bad { color: #e07a6a; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  button { background: #262626; color: #ddd; border: 1px solid #3a3a3a; border-radius: 4px;
+           padding: 4px 9px; font: inherit; cursor: pointer; }
+  button:hover { background: #303030; }
+  button.on { background: #3b4b63; border-color: #5577a0; color: #fff; }
+  #rec.on { background: #6a2424; border-color: #a33; color: #fff; }
+  pre { margin: 0; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; color: #c8c8c8; }
+  #map { background: #0b0b0b; border-radius: 4px; width: 306px; height: 306px; }
+  #log { max-height: 140px; overflow-y: auto; color: #9a9a9a; font-size: 12px; }
+  .help { color: #8a8a8a; font-size: 12px; }
+  kbd { background: #262626; border: 1px solid #3a3a3a; border-radius: 3px; padding: 0 4px; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="main">
+  <div class="pane">
+    <div class="label" id="vlabel">proxy (live)</div>
+    <canvas id="view" class="stream" width="832" height="480" tabindex="0"></canvas>
+  </div>
+  <div class="pane" id="refwrap" style="display:none">
+    <div class="label" id="rlabel">refined</div>
+    <canvas id="refined" class="stream" width="832" height="480"></canvas>
+  </div>
+</div>
+<div id="side">
+  <div id="status">connecting…</div>
+  <div class="row" id="views">
+    <button data-v="rgb" class="on">rgb</button><button data-v="depth">depth</button>
+    <button data-v="seg">seg</button><button data-v="normal">normal</button>
+  </div>
+  <div class="row"><button id="rec">● record (R)</button><button id="reset">reset pose</button></div>
+  <pre id="hud"></pre>
+  <canvas id="map" width="532" height="532"></canvas>
+  <pre id="sceneinfo"></pre>
+  <div class="help">
+    Click the view to capture the mouse (<kbd>Esc</kbd> releases).<br>
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Shift</kbd> run · mouse or <kbd>Q</kbd>/<kbd>E</kbd>, <kbd>←</kbd>/<kbd>→</kbd> turn ·
+    <kbd>↑</kbd>/<kbd>↓</kbd> look · <kbd>V</kbd> next view · <kbd>R</kbd> record
+  </div>
+  <div id="log"></div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const token = new URLSearchParams(location.search).get('token') || '';
+const wsURL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host +
+              location.pathname.replace(/[^/]*$/, '') + 'ws?token=' + encodeURIComponent(token);
+const view = $('#view'), vctx = view.getContext('2d');
+const refc = $('#refined'), rctx = refc.getContext('2d');
+const map = $('#map'), mctx = map.getContext('2d');
+const VIEWS = ['rgb', 'depth', 'seg', 'normal'];
+const GAME = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowLeft', 'ArrowRight',
+                      'ArrowUp', 'ArrowDown', 'ShiftLeft', 'ShiftRight']);
+let ws = null, scene = null, cfg = null, pose = null, recOn = false, simT = 0, curView = 'rgb';
+const keys = new Set();
+let mdx = 0, mdy = 0, seq = 0;
+const st = { frames: 0, rframes: 0, lat: [], last: performance.now(), lag: 0, server: {} };
+const lastDrawn = { proxy: -1, refined: -1 };
+
+const rgb = c => `rgb(${c.map(v => Math.round(v * 255)).join(',')})`;
+function log(msg) {
+  const d = document.createElement('div');
+  d.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+  $('#log').prepend(d);
+}
+function setStatus(txt, cls) { const s = $('#status'); s.textContent = txt; s.className = cls; }
+function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+
+function connect() {
+  ws = new WebSocket(wsURL);
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => setStatus('connected', 'ok');
+  ws.onclose = ev => { setStatus(`disconnected (${ev.code}) — retrying…`, 'bad'); setTimeout(connect, 1000); };
+  ws.onmessage = ev => (typeof ev.data === 'string') ? onJson(JSON.parse(ev.data)) : onFrame(ev.data);
+}
+
+async function onFrame(buf) {
+  const n = new DataView(buf).getUint32(0, true);
+  const hdr = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
+  const s = hdr.s;
+  try {
+    const bmp = await createImageBitmap(new Blob([new Uint8Array(buf, 4 + n)], { type: 'image/jpeg' }));
+    if (hdr.f > lastDrawn[s]) {
+      lastDrawn[s] = hdr.f;
+      const c = s === 'refined' ? refc : view, ctx = s === 'refined' ? rctx : vctx;
+      if (c.width !== bmp.width || c.height !== bmp.height) { c.width = bmp.width; c.height = bmp.height; }
+      ctx.drawImage(bmp, 0, 0);
+      if (s === 'proxy') {
+        st.frames++; pose = hdr.pose; recOn = hdr.rec; simT = hdr.t;
+        if (hdr.ts) st.lat.push(performance.now() - hdr.ts);
+      } else {
+        st.rframes++; st.lag = hdr.lag;
+        if ($('#refwrap').style.display === 'none') { $('#refwrap').style.display = ''; $('#main').classList.add('two'); }
+      }
+    }
+    bmp.close();
+  } catch (e) { console.warn('frame decode failed', e); }
+  send({ t: 'ack', s, f: hdr.f });
+}
+
+function onJson(m) {
+  if (m.t === 'hello') {
+    cfg = m.cfg; scene = m.scene;
+    for (const c of [view, refc]) { c.width = cfg.W; c.height = cfg.H; }
+    $('#rlabel').textContent = `refined — ${cfg.refiner}`;
+    log(`hello: ${cfg.W}×${cfg.H} @ ${cfg.fps} Hz on ${cfg.device}`);
+    showScene();
+  } else if (m.t === 'scene') {
+    scene = m.scene; showScene(); log(`scene reloaded: ${scene.prims.length} prims`);
+  } else if (m.t === 'stats') {
+    st.server = m;
+  } else if (m.t === 'rec') {
+    recOn = m.on;
+    log(m.on ? `recording → ${m.dir}` : `saved ${m.ticks} ticks → ${m.dir}` + (m.export ? `\nexporting → ${m.export}` : ''));
+  }
+}
+
+function showScene() {
+  if (!scene) return;
+  const w = scene.warnings || [];
+  $('#sceneinfo').textContent = `scene    ${scene.name} (${scene.kind || '?'} ${scene.W}×${scene.D}${scene.H ? '×' + scene.H : ''} m)\n` +
+    `prims    ${scene.prims.length}   moving groups ${Object.keys(scene.motions).length}\n` +
+    `warnings ${w.length}` + (w.length ? '\n  ' + w.slice(-5).join('\n  ') : '');
+}
+
+// ---------------------------------------------------------------- input
+addEventListener('keydown', e => {
+  if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  if (GAME.has(e.code)) { keys.add(e.code); e.preventDefault(); }
+  else if (e.code === 'KeyR' && !e.repeat) send({ t: 'rec', on: !recOn });
+  else if (e.code === 'KeyV' && !e.repeat) setView(VIEWS[(VIEWS.indexOf(curView) + 1) % VIEWS.length]);
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+view.addEventListener('click', () => view.requestPointerLock && view.requestPointerLock());
+document.addEventListener('mousemove', e => {
+  if (document.pointerLockElement === view) { mdx += e.movementX; mdy += e.movementY; }
+});
+setInterval(() => {                       // input at ~60 Hz (tiny messages); the server ticks at its own rate
+  send({ t: 'in', k: [...keys], dx: mdx, dy: mdy, ts: performance.now(), seq: ++seq });
+  mdx = mdy = 0;
+}, 16);
+
+function setView(v) {
+  curView = v; send({ t: 'view', v });
+  for (const b of document.querySelectorAll('#views button')) b.classList.toggle('on', b.dataset.v === v);
+  $('#vlabel').textContent = `proxy (live) — ${v}`;
+}
+for (const b of document.querySelectorAll('#views button')) b.onclick = () => setView(b.dataset.v);
+$('#rec').onclick = () => send({ t: 'rec', on: !recOn });
+$('#reset').onclick = () => send({ t: 'reset' });
+
+// ---------------------------------------------------------------- HUD + minimap
+function drawMap() {
+  const c = mctx, w = map.width, h = map.height;
+  c.fillStyle = '#0b0b0b'; c.fillRect(0, 0, w, h);
+  if (!scene) return;
+  const W = scene.W, D = scene.D, m = 16;
+  const s = Math.min((w - 2 * m) / W, (h - 2 * m) / D);
+  const ox = (w - W * s) / 2, oy = (h + D * s) / 2;          // map: x right, z up
+  const P = (x, z) => [ox + x * s, oy - z * s];
+  const [x0, y0] = P(0, D);
+  c.fillStyle = rgb(scene.colors[scene.kind === 'area' ? 'ground' : 'floor']);
+  c.fillRect(x0, y0, W * s, D * s);
+  for (const p of scene.prims) {
+    if (scene.kind === 'room' && p.y > 2.0) continue;          // skip ceiling-mounted things
+    const [cx, cy] = P(p.x, p.z);
+    c.save(); c.translate(cx, cy); c.rotate(p.yaw * Math.PI / 180);
+    c.fillStyle = rgb(p.color); c.globalAlpha = p.solid ? 1 : 0.55;
+    if (p.kind === 'box') c.fillRect(-p.w * s / 2, -p.d * s / 2, p.w * s, p.d * s);
+    else { c.beginPath(); c.arc(0, 0, p.w * s / 2, 0, 2 * Math.PI); c.fill(); }
+    c.restore();
+  }
+  c.strokeStyle = '#e8e8e8'; c.lineWidth = 3; c.strokeRect(x0, y0, W * s, D * s);
+  if (pose) {
+    const [px, py] = P(pose[0], pose[2]), a = pose[3] * Math.PI / 180;
+    const half = (cfg ? cfg.hfov : 75) / 2 * Math.PI / 180;
+    c.fillStyle = 'rgba(255, 214, 80, 0.28)';
+    c.beginPath(); c.moveTo(px, py); c.arc(px, py, 2.5 * s, a - half - Math.PI / 2, a + half - Math.PI / 2); c.closePath(); c.fill();
+    c.fillStyle = '#ffd34d'; c.beginPath(); c.arc(px, py, 7, 0, 2 * Math.PI); c.fill();
+  }
+}
+
+setInterval(() => {
+  const now = performance.now(), dt = (now - st.last) / 1000;
+  const fps = st.frames / dt, rfps = st.rframes / dt;
+  st.frames = st.rframes = 0; st.last = now;
+  const lat = st.lat.length ? st.lat.reduce((a, b) => a + b, 0) / st.lat.length : NaN;
+  st.lat = [];
+  const s = st.server, f = (v, d = 1) => (v === undefined || Number.isNaN(v)) ? '-' : (+v).toFixed(d);
+  $('#hud').textContent = [
+    `stream   ${f(fps)} fps · input→frame ${f(lat, 0)} ms`,
+    `server   ${f(s.tick_hz)} Hz · render ${f(s.render_ms, 1)} · jpeg ${f(s.encode_ms, 1)} ms`,
+    `device   ${cfg ? `${cfg.device}  ${cfg.W}×${cfg.H}  hfov ${cfg.hfov}°` : '-'}`,
+    pose ? `pose     x ${pose[0].toFixed(2)} z ${pose[2].toFixed(2)} yaw ${pose[3].toFixed(0)}° pitch ${pose[4].toFixed(0)}°`
+         : 'pose     -',
+    `world t  ${simT.toFixed(1)} s`,
+    `refiner  ${s.refiner ?? '-'}` + (rfps ? ` · ${f(rfps)} fps · lag ${st.lag} ticks` : '') +
+      (s.ref_dropped ? `  dropped ${s.ref_dropped}` : ''),
+  ].join('\n');
+  $('#rec').textContent = recOn ? '■ stop (R)' : '● record (R)';
+  $('#rec').classList.toggle('on', recOn);
+  drawMap();
+}, 250);
+
+connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+{
+ "prompt": "a garage with a car whose doors open and a roll-up garage door",
+ "ok": true,
+ "error": null,
+ "t_generate": 11.86,
+ "t_total": 11.97,
+ "repairs": 0,
+ "cost_usd": 0.01049,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-5.4-mini",
+   "effort": "none",
+   "t_first_token": 0.6,
+   "t_total": 11.86,
+   "aborted": null,
+   "input_tokens": 3267,
+   "cached_tokens": 3072,
+   "output_tokens": 2248,
+   "cost_usd": 0.01049,
+   "tok_per_s": 199.7,
+   "t_scene": 8.47,
+   "scene_lines": 42,
+   "logic_lines": 37
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "You open the cabinet.",
+    "You close the cabinet.",
+    "The garage door starts moving.",
+    "The garage door stops."
+   ],
+   "probed": [
+    "car",
+    "storage",
+    "garage_door"
+   ],
+   "ticks": 156,
+   "ms_per_tick": 0.59
+  }
+ ]
+}

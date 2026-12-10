@@ -1,0 +1,81 @@
+=== SCENE ===
+area 16 14 ground=#789052 sky=#9cc9e8
+start 8 1.2 0
+box path 8 0.01 4.0 2.0 0.02 8.0 #b9aa83 solid=0
+box path.cross 8 0.01 9.0 10.0 0.02 1.4 #b9aa83 solid=0
+box pond 3.0 0.02 10.5 2.4 0.04 2.0 #58a9bb solid=0
+box sign.post 1.0 0 1.0 0.12 1.4 0.12 #745333
+box sign.board 1.0 1.2 1.0 1.2 0.6 0.12 #d5bd78
+box bench.seat 5.7 0.42 2.4 1.6 0.12 0.5 #80553a
+box bench.leg_l 5.1 0 2.4 0.12 0.42 0.12 #504236
+box bench.leg_r 6.3 0 2.4 0.12 0.42 0.12 #504236
+box fence.left 5.0 0 6.6 0.12 1.0 4.0 #765b36
+box fence.right 11.0 0 6.6 0.12 1.0 4.0 #765b36
+box fence.back 8.0 0 8.55 6.0 1.0 0.12 #765b36
+box fence.front 8.0 0 4.65 6.0 1.0 0.12 #765b36
+box gate.panel 8.0 0 4.65 0.9 1.0 0.12 #84663e
+box goat.body 6.5 0.55 6.5 0.7 0.55 1.0 #eee8d7
+sphere goat.head 6.5 0.72 7.15 0.28 #d9c9a8
+cyl goat.horn_l 6.32 0.95 7.25 0.06 0.3 #d6bd78
+cyl goat.horn_r 6.68 0.95 7.25 0.06 0.3 #d6bd78
+box goat.trough 6.5 0 5.35 1.2 0.35 0.35 #79583b
+box goat.food 6.5 0.36 5.35 0.35 0.08 0.25 #78a83e solid=0
+box duck.body 3.0 0.25 9.8 0.55 0.35 0.75 #f1d455
+sphere duck.head 3.0 0.4 10.15 0.22 #f1d455
+box duck.bill 3.0 0.35 10.4 0.25 0.1 0.2 #e88b35
+sphere duck.water 3.0 0.06 10.5 0.12 #70c6df solid=0
+box rabbit.body 12.7 0.28 6.5 0.55 0.38 0.7 #b8b0a6
+sphere rabbit.head 12.7 0.46 6.9 0.22 #c8c0b6
+cyl rabbit.ear_l 12.58 0.73 6.92 0.06 0.42 #a69b91
+cyl rabbit.ear_r 12.82 0.73 6.92 0.06 0.42 #a69b91
+box rabbit.pen 12.7 0 6.5 2.2 0.05 2.2 #8c7550 solid=0
+cyl bin.body 14.5 0 2.2 0.35 0.9 #765840
+cyl bin.lid 14.5 0.9 2.2 0.38 0.1 #a98b5f
+=== LOGIC ===
+HELP = "WASD to explore, Shift to run, mouse/arrows to look. Press E or click near an animal to feed it."
+
+def setup(w):
+    w.state.update(food=3, fed={"goat": 0, "duck": 0, "rabbit": 0}, mood=0.0, bob=0.0)
+    w.hud = "Animal treats: 3"
+
+def update(w, inp, dt):
+    c, h, st = w.cam, inp.held, w.state
+    c.yaw += inp.mouse_dx * 0.15 + (("right" in h) - ("left" in h)) * 90 * dt
+    c.pitch = max(-80, min(80, c.pitch - inp.mouse_dy * 0.15 +
+                           (("up" in h) - ("down" in h)) * 60 * dt))
+    f, s = ("w" in h) - ("s" in h), ("d" in h) - ("a" in h)
+    if f or s:
+        step = (2.8 if "shift" in h else 1.4) * dt / math.hypot(f, s)
+        a = math.radians(c.yaw)
+        c.x, c.z = w.collide(c.x + step * (f * math.sin(a) + s * math.cos(a)),
+                             c.z + step * (f * math.cos(a) - s * math.sin(a)))
+
+    if ("e" in inp.pressed or inp.click) and st["food"] > 0:
+        target = None
+        for animal in ("goat", "duck", "rabbit"):
+            if w.looking_at(animal, 3.0) or w.near(animal, 1.8):
+                target = animal
+                break
+        if target:
+            st["food"] -= 1
+            st["fed"][target] += 1
+            st["mood"] = 1.0
+            if target == "goat":
+                w.obj("goat.food").visible = False
+            elif target == "duck":
+                w.obj("duck.bill").color = "#ffb34d"
+            else:
+                w.obj("rabbit.body").color = "#e4d9c8"
+            w.hud = "Animal treats: " + str(st["food"])
+            w.say("You feed the " + target + "! It happily munches.")
+    elif ("e" in inp.pressed or inp.click) and st["food"] <= 0:
+        w.say("No treats left. The animals are still enjoying the zoo.")
+
+    # Gentle autonomous animal movements; their parts move together.
+    st["bob"] += dt * 3
+    for animal, x, z, phase in (("goat", 6.5, 6.5, 0), ("duck", 3.0, 9.8, 2), ("rabbit", 12.7, 6.5, 4)):
+        dy = 0.025 * abs(math.sin(st["bob"] + phase))
+        w.place(animal, x + 0.12 * math.sin(st["bob"] * 0.45 + phase),
+                z + 0.12 * math.cos(st["bob"] * 0.45 + phase), dy=dy)
+    if st["mood"] > 0:
+        st["mood"] = max(0, st["mood"] - dt)

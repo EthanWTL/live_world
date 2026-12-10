@@ -1,0 +1,21 @@
+{
+ "prompt": "a small cafe with a barista and a customer walking around",
+ "model": "gpt-6-luna",
+ "effort": "none",
+ "t_first_token": 1.29,
+ "t_first_prim": 1.74,
+ "t_total": 7.5,
+ "lines": 39,
+ "prims": 35,
+ "moving": [
+  "barista",
+  "customer"
+ ],
+ "warnings": [],
+ "input_tokens": 1165,
+ "output_tokens": 1191,
+ "cached_tokens": 1144,
+ "reasoning_tokens": 0,
+ "tok_per_s": 191.6,
+ "cost_usd": 0.00061
+}

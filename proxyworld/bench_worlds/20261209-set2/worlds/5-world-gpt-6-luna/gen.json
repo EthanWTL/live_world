@@ -1,0 +1,53 @@
+{
+ "prompt": "\u4e00\u4e2a\u53ef\u4ee5\u5f00\u5173\u706f\u3001\u62c9\u5f00\u7a97\u5e18\u7684\u5367\u5ba4\uff0c\u7a97\u5916\u4e0b\u7740\u96e8",
+ "ok": true,
+ "error": null,
+ "t_generate": 8.64,
+ "t_total": 8.74,
+ "repairs": 0,
+ "cost_usd": 0.00083,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6-luna",
+   "effort": "none",
+   "t_first_token": 0.45,
+   "t_total": 8.64,
+   "aborted": null,
+   "input_tokens": 3298,
+   "cached_tokens": 3269,
+   "output_tokens": 1594,
+   "cost_usd": 0.00083,
+   "tok_per_s": 194.6,
+   "t_scene": 4.95,
+   "scene_lines": 27,
+   "logic_lines": 43
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "\u8bd5\u8bd5\u5e8a\u5934\u706f\u6216\u7a97\u5e18\u3002",
+    "\u8bd5\u8bd5\u5e8a\u5934\u706f\u6216\u7a97\u5e18\u3002",
+    "\u5e8a\u5934\u706f\u6253\u5f00\u4e86\u3002",
+    "\u5e8a\u5934\u706f\u5173\u6389\u4e86\u3002",
+    "\u5e8a\u5934\u706f\u6253\u5f00\u4e86\u3002",
+    "\u5e8a\u5934\u706f\u5173\u6389\u4e86\u3002",
+    "\u7a97\u5e18\u6b63\u5728\u62c9\u5f00\u3002",
+    "\u7a97\u5e18\u6b63\u5728\u5408\u4e0a\u3002",
+    "\u8bd5\u8bd5\u5e8a\u5934\u706f\u6216\u7a97\u5e18\u3002",
+    "\u8bd5\u8bd5\u5e8a\u5934\u706f\u6216\u7a97\u5e18\u3002"
+   ],
+   "probed": [
+    "lamp",
+    "curtain_left",
+    "curtain_right",
+    "rain"
+   ],
+   "ticks": 162,
+   "ms_per_tick": 0.48
+  }
+ ]
+}

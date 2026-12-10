@@ -1,0 +1,26 @@
+{
+ "prompt": "a park with a fountain, benches and people walking dogs",
+ "model": "gpt-5.4-mini",
+ "effort": "none",
+ "t_first_token": 1.1,
+ "t_first_prim": 1.53,
+ "t_total": 10.23,
+ "lines": 56,
+ "prims": 48,
+ "moving": [
+  "dog1",
+  "dog2",
+  "dog3",
+  "person1",
+  "person2",
+  "person3"
+ ],
+ "warnings": [],
+ "aborted": null,
+ "input_tokens": 1174,
+ "output_tokens": 1739,
+ "cached_tokens": 0,
+ "reasoning_tokens": 0,
+ "tok_per_s": 190.5,
+ "cost_usd": 0.00871
+}

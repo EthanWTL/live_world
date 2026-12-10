@@ -1,0 +1,72 @@
+=== SCENE ===
+room 6 7 2.8 floor=#806b5b wall=#d9d2c7 ceil=#f0eee9
+start 3 0.8 0
+box bed.frame 3 0 5.6 2.2 0.35 1.8 #684b3c
+box bed.mattress 3 0.35 5.6 2.05 0.28 1.7 #e9e1d5
+box bed.pillow 3 0.63 6.15 0.85 0.18 0.42 #f7f4ec
+box bed.cover 3 0.63 5.2 2.0 0.12 0.9 #71859b solid=0
+box nightstand.body 1.15 0 5.45 0.65 0.65 0.55 #805c43
+box nightstand.top 1.15 0.65 5.45 0.72 0.06 0.62 #9a7658
+cyl lamp.base 1.15 0.72 5.45 0.12 0.04 #4c463f
+cyl lamp.stem 1.15 0.76 5.45 0.025 0.3 #4c463f
+sphere lamp.shade 1.15 1.1 5.45 0.17 #d5c49b
+box rug 3 0.01 3.4 2.5 0.02 1.8 #9b8172 solid=0
+box window.frame 3 1.35 6.94 2.5 1.5 0.08 #6a5548
+box window.glass 3 1.38 6.89 2.25 1.35 0.04 #72899a
+box curtain_left 2.03 1.35 6.72 0.42 1.55 0.12 #788596
+box curtain_right 3.97 1.35 6.72 0.42 1.55 0.12 #788596
+cyl curtain_rod 3 2.2 6.72 0.035 2.1 #54483f
+box dresser.body 5.15 0 4.1 1.1 0.9 0.55 #76543f
+box dresser.top 5.15 0.9 4.1 1.2 0.08 0.62 #99745a
+sphere plant.pot 0.55 0 2.2 0.18 #9a7658
+sphere plant.leaves 0.55 0.38 2.2 0.3 #54744b
+cyl rain.drop1 2.35 1.1 6.98 0.025 0.12 #b9d8e7 solid=0
+cyl rain.drop2 2.8 1.7 6.98 0.02 0.1 #b9d8e7 solid=0
+cyl rain.drop3 3.4 0.9 6.98 0.022 0.11 #b9d8e7 solid=0
+cyl rain.drop4 3.85 1.5 6.98 0.025 0.12 #b9d8e7 solid=0
+cyl rain.drop5 4.3 1.15 6.98 0.018 0.1 #b9d8e7 solid=0
+box ceiling_light 3 2.72 3.5 0.45 0.06 0.45 #d5c49b solid=0
+=== LOGIC ===
+HELP = "WASD移动，Shift奔跑，鼠标或方向键转向；E或点击开关床头灯、拉开或合上窗帘。"
+
+def setup(w):
+    w.state.update(lamp=False, curtains=0.0, curtains_to=0.0, rain_phase=0.0)
+    w.hud = "卧室：灯光与窗帘"
+
+def update(w, inp, dt):
+    c, h, st = w.cam, inp.held, w.state
+    c.yaw += inp.mouse_dx * 0.15 + (("right" in h) - ("left" in h)) * 90 * dt
+    c.pitch = max(-80, min(80, c.pitch - inp.mouse_dy * 0.15 +
+                           (("up" in h) - ("down" in h)) * 60 * dt))
+    f, s = ("w" in h) - ("s" in h), ("d" in h) - ("a" in h)
+    if f or s:
+        step = (2.8 if "shift" in h else 1.4) * dt / math.hypot(f, s)
+        a = math.radians(c.yaw)
+        c.x, c.z = w.collide(c.x + step * (f * math.sin(a) + s * math.cos(a)),
+                             c.z + step * (f * math.cos(a) - s * math.sin(a)))
+
+    if "e" in inp.pressed or inp.click:
+        if w.looking_at("lamp", 3) or w.near("lamp", 1.5):
+            st["lamp"] = not st["lamp"]
+            w.obj("lamp.shade").color = "#fff0b3" if st["lamp"] else "#d5c49b"
+            w.say("床头灯打开了。" if st["lamp"] else "床头灯关掉了。")
+        elif w.looking_at("curtain_left", 4) or w.looking_at("curtain_right", 4):
+            st["curtains_to"] = 1.0 - st["curtains_to"]
+            w.say("窗帘正在拉开。" if st["curtains_to"] else "窗帘正在合上。")
+        else:
+            w.say("试试床头灯或窗帘。")
+
+    st["curtains"] += max(-2.0 * dt, min(2.0 * dt, st["curtains_to"] - st["curtains"]))
+    # Draw the two curtains sliding outward from the center.
+    w.offset("curtain_left", -0.82 * st["curtains"], 0, 0)
+    w.offset("curtain_right", 0.82 * st["curtains"], 0, 0)
+
+    # Rain streaks continuously descend outside the window, then restart above it.
+    st["rain_phase"] += dt
+    for i in range(1, 6):
+        name = "rain.drop" + str(i)
+        obj = w.obj(name)
+        y = obj.base[1] + obj.h * 0.5 - (st["rain_phase"] * (1.7 + i * 0.11) % 2.5)
+        if y < 0.05:
+            y += 2.5
+        w.offset(name, 0, y - obj.base[1], 0)

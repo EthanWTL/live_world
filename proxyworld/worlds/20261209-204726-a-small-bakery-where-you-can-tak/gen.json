@@ -1,0 +1,39 @@
+{
+ "prompt": "a small bakery where you can take bread from the shelves",
+ "ok": true,
+ "error": null,
+ "t_generate": 12.18,
+ "t_total": 12.71,
+ "repairs": 0,
+ "cost_usd": 0.00082,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6-luna",
+   "effort": "none",
+   "t_first_token": 3.88,
+   "t_total": 12.18,
+   "aborted": null,
+   "input_tokens": 3289,
+   "cached_tokens": 3269,
+   "output_tokens": 1580,
+   "cost_usd": 0.00082,
+   "tok_per_s": 190.3,
+   "t_scene": 10.33,
+   "scene_lines": 37,
+   "logic_lines": 25
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 0.69,
+   "says": [],
+   "probed": [
+    "bread"
+   ],
+   "ticks": 144,
+   "ms_per_tick": 3.26
+  }
+ ]
+}

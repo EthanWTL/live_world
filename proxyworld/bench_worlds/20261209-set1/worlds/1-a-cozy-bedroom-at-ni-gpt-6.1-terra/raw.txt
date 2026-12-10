@@ -1,0 +1,85 @@
+=== SCENE ===
+room 6 7 2.8 floor=#80684f wall=#555467 ceil=#777789
+start 3 0.8 0
+box bed.base 1.35 0 5.55 1.8 0.42 2.3 #564238
+box bed.mattress 1.35 0.42 5.55 1.76 0.22 2.25 #d7c7bc
+box bed.blanket 1.35 0.64 5.17 1.76 0.08 1.45 #827b91
+box bed.headboard 1.35 0 6.77 1.85 1.05 0.12 #564238
+box pillow.left 0.94 0.64 6.25 0.7 0.14 0.42 #eee4db
+box pillow.right 1.75 0.64 6.25 0.7 0.14 0.42 #eee4db
+box nightstand.body 2.85 0 6.4 0.6 0.55 0.65 #6e5041
+box lamp.base 2.85 0.55 6.4 0.22 0.04 0.22 #ae9473
+cyl lamp.stem 2.85 0.59 6.4 0.025 0.24 #ae9473
+cyl lamp.shade 2.85 0.83 6.4 0.16 0.22 #776d68
+box dresser.body 5.45 0 5.55 1.05 0.8 1.5 #735745
+box dresser.front 4.91 0.15 5.55 0.04 0.5 1.35 #8a6b55
+box player.case 5.4 0.8 5.55 0.85 0.12 0.85 #483a35
+cyl record.disc 5.4 0.92 5.55 0.33 0.025 #171820
+cyl record.label 5.4 0.945 5.55 0.08 0.006 #bd785e
+box tonearm.bar 5.7 0.92 5.75 0.035 0.035 0.35 #b8aaa0
+box rug.mat 3.2 0 3.6 2.4 0.025 1.8 #897b85 solid=0
+box window.glass 3.95 1.15 6.97 1.5 1.05 0.06 #263b60 solid=0
+box window.cross 3.95 1.15 6.93 0.05 1.05 0.04 #b6aaa7 solid=0
+box curtain.left 3.05 0.75 6.91 0.3 1.65 0.12 #72677e
+box curtain.right 4.85 0.75 6.91 0.3 1.65 0.12 #72677e
+cyl plant.pot 5.55 0 2.2 0.23 0.42 #a77e6c
+sphere plant.leaves 5.55 0.42 2.2 0.35 #526c5b solid=0
+box cat.body 1.1 0.72 5.25 0.48 0.22 0.62 #b89a83 solid=0
+sphere cat.head 1.1 0.8 5.58 0.15 #b89a83 solid=0
+box cat.ear_l 0.99 1.03 5.6 0.08 0.1 0.08 #a88473 solid=0
+box cat.ear_r 1.21 1.03 5.6 0.08 0.1 0.08 #a88473 solid=0
+cyl fan_mount.stem 3.3 2.5 3.8 0.045 0.3 #b5aaa0 solid=0
+cyl fan_rotor.hub 3.3 2.42 3.8 0.13 0.08 #b5aaa0 solid=0
+box fan_rotor.blade_a 3.3 2.43 3.8 1.9 0.035 0.16 #8a7468 solid=0
+box fan_rotor.blade_b 3.3 2.43 3.8 0.16 0.035 1.9 #8a7468 solid=0
+=== LOGIC ===
+HELP = "WASD walk, Shift run, mouse or arrows look. E or click: pet the cat, play the record, switch the lamp or fan."
+
+def setup(w):
+    w.state.update(lamp=False, playing=False, fan=True, fan_speed=0.0,
+                   fan_angle=0.0, record_angle=0.0, arm=0.0, pet=0.0)
+    w.hud = "A quiet bedroom at night"
+
+def update(w, inp, dt):
+    c, h, s = w.cam, inp.held, w.state
+    c.yaw += inp.mouse_dx * 0.15 + (("right" in h) - ("left" in h)) * 90 * dt
+    c.pitch = max(-80, min(80, c.pitch - inp.mouse_dy * 0.15 +
+                           (("up" in h) - ("down" in h)) * 60 * dt))
+    f, side = ("w" in h) - ("s" in h), ("d" in h) - ("a" in h)
+    if f or side:
+        step = (2.8 if "shift" in h else 1.4) * dt / math.hypot(f, side)
+        a = math.radians(c.yaw)
+        c.x, c.z = w.collide(c.x + step * (f * math.sin(a) + side * math.cos(a)),
+                             c.z + step * (f * math.cos(a) - side * math.sin(a)))
+
+    if "e" in inp.pressed or inp.click:
+        if w.looking_at("cat"):
+            s["pet"] = 3.0
+            w.say("The sleepy cat stretches and settles back down.")
+        elif w.looking_at("player") or w.looking_at("record") or w.looking_at("tonearm"):
+            s["playing"] = not s["playing"]
+            w.say("The record starts turning." if s["playing"] else "The record slows to a stop.")
+        elif w.looking_at("lamp"):
+            s["lamp"] = not s["lamp"]
+            w.obj("lamp.shade").color = "#ffe2a0" if s["lamp"] else "#776d68"
+            w.say("The lamp glows warmly." if s["lamp"] else "The lamp goes dark.")
+        elif w.looking_at("fan_rotor") or w.looking_at("fan_mount"):
+            s["fan"] = not s["fan"]
+            w.say("The ceiling fan starts up." if s["fan"] else "The ceiling fan winds down.")
+
+    s["fan_speed"] += max(-240 * dt, min(240 * dt,
+                            (120.0 if s["fan"] else 0.0) - s["fan_speed"]))
+    s["fan_angle"] = (s["fan_angle"] + s["fan_speed"] * dt) % 360
+    w.place("fan_rotor", 3.3, 3.8, s["fan_angle"])
+
+    target = 1.0 if s["playing"] else 0.0
+    s["arm"] += max(-2 * dt, min(2 * dt, target - s["arm"]))
+    w.swing("tonearm", 5.7, 5.92, -25 * s["arm"])
+    s["record_angle"] = (s["record_angle"] + 200 * s["arm"] * dt) % 360
+    w.place("record", 5.4, 5.55, s["record_angle"])
+
+    if s["pet"] > 0:
+        s["pet"] = max(0, s["pet"] - dt)
+    stretch = min(1.0, s["pet"] * 2, (3.0 - s["pet"]) * 2) if s["pet"] > 0 else 0
+    breathing = 0.008 * (1 + math.sin(w.t * 2.5))
+    w.offset("cat", 0, breathing + 0.04 * stretch, 0)

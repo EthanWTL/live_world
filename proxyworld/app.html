@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>proxyworld</title>
+<style>
+  :root { color-scheme: dark; --bg: #101010; --panel: #171717; --line: #272727; --fg: #d8d8d8; --dim: #8a8a8a;
+          --accent: #6aa3ff; --ok: #7ccf7c; --bad: #e07a6a; --warn: #e2b84f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; background: var(--bg); color: var(--fg);
+         font: 13px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; overflow: hidden; }
+  #main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #stage { flex: 1; min-height: 0; display: flex; align-items: safe center; justify-content: safe center; gap: 10px;
+           padding: 10px; overflow: auto; flex-wrap: wrap; align-content: safe center; }
+  .wrap { position: relative; display: inline-block; line-height: 0; max-width: 100%; }
+  canvas.stream { background: #000; display: block; max-width: 100%; max-height: calc(100vh - 92px);
+                  width: auto; height: auto; border-radius: 4px; outline: none; }
+  #stage.two canvas.stream { max-height: calc(50vh - 60px); }
+  #view { cursor: crosshair; }
+  .ov { position: absolute; pointer-events: none; line-height: 1.45; }
+  #intro { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+           text-align: center; padding: 20px; }
+  #intro h1 { margin: 0; font-size: 22px; font-weight: 600; color: #eee; }
+  #intro p { margin: 0; color: var(--dim); max-width: 560px; }
+  #intro .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 640px; }
+  .chip { pointer-events: auto; background: #1f2630; border: 1px solid #33445a; color: #cfe0f5; border-radius: 14px;
+          padding: 4px 11px; cursor: pointer; font: inherit; }
+  .chip:hover { background: #283447; }
+  #banner { top: 10px; left: 50%; transform: translateX(-50%); max-width: 92%; background: rgba(16,16,16,.82);
+            border: 1px solid #333; border-radius: 6px; padding: 6px 12px; display: none; text-align: center; }
+  #banner .title { font-weight: 600; }
+  #banner .spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--accent); border-right-color: transparent;
+                  border-radius: 50%; margin-right: 7px; animation: spin .8s linear infinite; vertical-align: -1px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #banner pre { text-align: left; margin: 6px 0 0; max-height: 120px; overflow: auto; color: #e9b1a8; pointer-events: auto; }
+  #banner .acts { margin-top: 6px; display: flex; gap: 6px; justify-content: center; }
+  #banner button { pointer-events: auto; }
+  #hud { top: 10px; left: 10px; background: rgba(0,0,0,.6); border-radius: 4px; padding: 3px 9px; font-weight: 600;
+         color: #ffe28a; display: none; max-width: 45%; }
+  #cross { left: 50%; top: 50%; width: 14px; height: 14px; transform: translate(-50%, -50%); display: none; }
+  #cross::before, #cross::after { content: ""; position: absolute; background: rgba(255,255,255,.85);
+                                  box-shadow: 0 0 2px #000; }
+  #cross::before { left: 6px; top: 0; width: 2px; height: 14px; }
+  #cross::after { top: 6px; left: 0; width: 14px; height: 2px; }
+  #says { bottom: 14px; left: 50%; transform: translateX(-50%); width: 86%; display: flex; flex-direction: column;
+          align-items: center; gap: 5px; }
+  .say { background: rgba(0,0,0,.72); color: #fff; border-radius: 5px; padding: 4px 12px; font-size: 15px;
+         transition: opacity .6s; text-align: center; }
+  #hint { bottom: 8px; right: 10px; color: rgba(255,255,255,.55); font-size: 12px; display: none; }
+  #bar { display: flex; gap: 8px; padding: 0 10px 10px; align-items: center; }
+  #prompt { flex: 1; background: #1a1a1a; color: #eee; border: 1px solid #3a3a3a; border-radius: 6px; padding: 9px 11px;
+            font: 14px system-ui, sans-serif; outline: none; }
+  #prompt:focus { border-color: var(--accent); }
+  button { background: #262626; color: #ddd; border: 1px solid #3a3a3a; border-radius: 4px; padding: 4px 9px;
+           font: inherit; cursor: pointer; }
+  button:hover { background: #303030; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: #2c4a78; border-color: #3f6aa8; color: #fff; padding: 8px 16px; }
+  button.on { background: #3b4b63; border-color: #5577a0; color: #fff; }
+  #rec.on { background: #6a2424; border-color: #a33; color: #fff; }
+  #side { width: 400px; flex: none; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; overflow-x: hidden;
+          padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .k { color: var(--dim); }
+  #phase { font-weight: 600; }
+  #phase.live { color: var(--ok); } #phase.failed { color: var(--bad); } #phase.busy { color: var(--warn); }
+  #conn.bad { color: var(--bad); }
+  #curprompt { color: #eee; }
+  #help { color: #cfe0f5; background: #1b2129; border-radius: 4px; padding: 5px 8px; display: none; }
+  pre { margin: 0; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; color: #c8c8c8; }
+  .tabs { display: flex; gap: 4px; }
+  .tabs button { border-radius: 4px 4px 0 0; }
+  #code { height: 300px; overflow: auto; background: #0d0d0d; border: 1px solid var(--line); border-radius: 0 4px 4px 4px;
+          padding: 6px 8px; white-space: pre; }
+  #code .bad { color: #b06060; text-decoration: line-through; }
+  #map { background: #0b0b0b; border-radius: 4px; width: 100%; height: auto; aspect-ratio: 752 / 600; flex: none; }
+  #worlds { display: flex; flex-direction: column; gap: 3px; max-height: 210px; overflow-y: auto; }
+  #worlds div { padding: 3px 6px; border-radius: 3px; cursor: pointer; color: #bbb; white-space: nowrap; overflow: hidden;
+                text-overflow: ellipsis; }
+  #worlds div:hover { background: #222; }
+  #worlds div.cur { background: #24303f; color: #fff; }
+  #worlds .x { color: var(--bad); }
+  #stats { color: var(--dim); }
+  #log { max-height: 120px; overflow-y: auto; color: var(--dim); font-size: 12px; }
+  h3 { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+  kbd { background: #262626; border: 1px solid #3a3a3a; border-radius: 3px; padding: 0 4px; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="main">
+  <div id="stage">
+    <div class="wrap" id="vwrap">
+      <canvas id="view" class="stream" width="832" height="480" tabindex="0"></canvas>
+      <div class="ov" id="intro">
+        <h1>Describe a world</h1>
+        <p>An LLM writes the scene and all of its logic (how you move, what happens when you interact, what moves on its own); this server runs and renders it.</p>
+        <div class="chips" id="chips"></div>
+        <p>…or open a saved world from the list on the right.</p>
+      </div>
+      <div class="ov" id="banner"><div class="title" id="btitle"></div><pre id="bdetail" style="display:none"></pre>
+        <div class="acts" id="bacts" style="display:none"><button id="bfix">ask the model to fix it</button><button id="brestart">restart the logic</button></div></div>
+      <div class="ov" id="hud"></div>
+      <div class="ov" id="cross"></div>
+      <div class="ov" id="says"></div>
+      <div class="ov" id="hint">click the view to play · <kbd>Esc</kbd> releases the mouse</div>
+    </div>
+    <div class="wrap" id="rwrap" style="display:none"><canvas id="refined" class="stream" width="832" height="480"></canvas></div>
+  </div>
+  <div id="bar">
+    <input id="prompt" placeholder="Describe a world, e.g. a small bakery where you can take bread from the shelves" autocomplete="off">
+    <button class="primary" id="go">Build</button>
+    <button id="stop" style="display:none">Stop</button>
+  </div>
+</div>
+<div id="side">
+  <div class="row" style="justify-content:space-between"><b>proxyworld</b><span id="conn">connecting…</span></div>
+  <div><span class="k">world</span> <span id="curprompt">—</span></div>
+  <div><span class="k">phase</span> <span id="phase">—</span></div>
+  <div id="help"></div>
+  <div class="row"><span class="k">cost</span> <span id="cost">-</span></div>
+  <div class="row">
+    <button id="restart" title="run the world's logic again from its start">restart world</button>
+    <button id="rec">● record</button>
+  </div>
+  <div class="row" id="views">
+    <span class="k">view</span>
+    <button data-v="rgb" class="on">rgb</button><button data-v="depth">depth</button>
+    <button data-v="seg">seg</button><button data-v="normal">normal</button>
+  </div>
+  <canvas id="map" width="752" height="600"></canvas>
+  <div>
+    <div class="tabs"><button id="tscene" class="on">SCENE <span id="nscene">0</span></button><button id="tlogic">LOGIC <span id="nlogic">0</span></button></div>
+    <pre id="code"></pre>
+  </div>
+  <h3>saved worlds</h3>
+  <div id="worlds"></div>
+  <pre id="stats"></pre>
+  <div id="refbox" style="display:none">
+    <div><span class="k">refiner</span> <span id="refstate">—</span></div>
+    <pre id="reftime" style="margin:4px 0 0"></pre>
+    <details id="reflook" style="display:none"><summary class="k">look written by the LLM</summary>
+      <div class="k" style="margin-top:4px">video prompt</div><div id="refprompt"></div>
+      <div class="k" style="margin-top:4px">first-frame caption (FLUX c2f)</div><div id="refcap"></div></details>
+  </div>
+  <div class="k" style="font-size:12px">Keys go to the world (the model decides what they do) unless you are typing in the prompt.
+    The crosshair is what <kbd>looking_at</kbd> checks.</div>
+  <div id="log"></div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const token = new URLSearchParams(location.search).get('token') || '';
+const wsURL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host +
+              location.pathname.replace(/[^/]*$/, '') + 'ws?token=' + encodeURIComponent(token);
+const view = $('#view'), vctx = view.getContext('2d'), refc = $('#refined'), rctx = refc.getContext('2d');
+const map = $('#map'), mctx = map.getContext('2d'), promptEl = $('#prompt');
+const EXAMPLES = ['a cozy bedroom at night with a sleeping cat, a record player and a ceiling fan',
+                  'a small bakery where you can take bread from the shelves',
+                  'a park with a pond, ducks swimming around and a bench',
+                  'a garage with a car whose doors open and a roll-up garage door'];
+const BUSY = new Set(['writing', 'testing', 'fixing', 'starting']);
+let ws = null, cfg = null, phase = 'empty', detail = '', layout = null, cam = null, overview = true, recOn = false;
+let curDir = '', tab = 'scene', autoTab = true;
+const code = { scene: [], logic: [] };
+const held = new Set(), pressed = new Set();
+let mdx = 0, mdy = 0, clicks = 0;
+const st = { frames: 0, rframes: 0, lat: [], last: performance.now(), lag: 0, server: {} };
+const lastDrawn = { proxy: -1, refined: -1 };
+
+function log(msg) {
+  const d = document.createElement('div');
+  d.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+  $('#log').prepend(d);
+}
+function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+
+// ------------------------------------------------------------------ connection
+function connect() {
+  ws = new WebSocket(wsURL);
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => { $('#conn').textContent = 'connected'; $('#conn').className = ''; };
+  ws.onclose = ev => { $('#conn').textContent = `disconnected (${ev.code}), retrying…`; $('#conn').className = 'bad';
+                       setTimeout(connect, 1000); };
+  ws.onmessage = ev => (typeof ev.data === 'string') ? onJson(JSON.parse(ev.data)) : onFrame(ev.data);
+}
+
+async function onFrame(buf) {
+  const n = new DataView(buf).getUint32(0, true);
+  const hdr = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
+  const s = hdr.s;
+  try {
+    const bmp = await createImageBitmap(new Blob([new Uint8Array(buf, 4 + n)], { type: 'image/jpeg' }));
+    const cover = s === 'cover';                  // first frame of a new refiner rollout: its frames restart at 0
+    if (cover || hdr.f > lastDrawn[s]) {
+      if (cover) lastDrawn.refined = -1; else lastDrawn[s] = hdr.f;
+      const c = s === 'proxy' ? view : refc, ctx = s === 'proxy' ? vctx : rctx;
+      if (c.width !== bmp.width || c.height !== bmp.height) { c.width = bmp.width; c.height = bmp.height; }
+      ctx.drawImage(bmp, 0, 0);
+      if (s === 'proxy') {
+        st.frames++; cam = hdr.cam; overview = hdr.overview; recOn = hdr.rec;
+        if (hdr.ts) st.lat.push(performance.now() - hdr.ts);
+      } else {
+        if (!cover) { st.rframes++; st.lag = hdr.lag; }
+        if ($('#rwrap').style.display === 'none') { $('#rwrap').style.display = ''; $('#stage').classList.add('two'); }
+      }
+    }
+    bmp.close();
+  } catch (e) { console.warn('frame decode failed', e); }
+  send({ t: 'ack', s, f: hdr.f });
+}
+
+function onJson(m) {
+  switch (m.t) {
+    case 'hello':
+      cfg = m.cfg; layout = m.layout; curDir = m.dir;
+      for (const c of [view, refc]) { c.width = cfg.W; c.height = cfg.H; }
+      setWorld(m.prompt, m.scene, m.logic);
+      setHelp(m.help); setHud(m.hud); setCost(m.cost, m.session_cost);
+      setPhase(m.phase, m.detail); showWorlds(m.worlds); if (m.refiner) setRefiner(m.refiner);
+      log(`connected: ${cfg.W}×${cfg.H} @ ${cfg.fps} Hz on ${cfg.device}, model ${cfg.model}`);
+      break;
+    case 'world':
+      curDir = m.dir; cam = null; overview = true;
+      setWorld(m.prompt, m.scene || '', m.logic || ''); setHelp(''); setHud(''); clearSays(); autoTab = true;
+      lastDrawn.proxy = -1;
+      log(`new world: ${m.prompt}`);
+      break;
+    case 'phase': setPhase(m.phase, m.detail); if (m.cost !== undefined) setCost(m.cost); break;
+    case 'scene': addCode('scene', m.line, m.ok); break;
+    case 'logic': addCode('logic', m.line, true); break;
+    case 'logic_reset': code.logic = []; renderCode(); break;
+    case 'live':
+      setHelp(m.help); setHud(m.hud); setCost(m.cost, m.session_cost); curDir = m.dir; markWorlds();
+      if (m.help) say(m.help, 7000);
+      view.focus();
+      break;
+    case 'say': say(m.text); log('say: ' + m.text); break;
+    case 'hud': setHud(m.text); break;
+    case 'layout': layout = m; break;
+    case 'worlds': showWorlds(m.list); break;
+    case 'stats': st.server = m; setCost(m.cost, m.session_cost); if (m.ref) setRefiner(m.ref); break;
+    case 'refiner': setRefiner(m); break;
+    case 'rec':
+      recOn = m.on;
+      log(m.on ? `recording → ${m.dir}` : `saved ${m.ticks} ticks → ${m.dir}` + (m.export ? `\nexporting → ${m.export}` : ''));
+      break;
+  }
+}
+
+// ------------------------------------------------------------------ world / phase / code
+function setWorld(prompt, scene, logic) {
+  $('#curprompt').textContent = prompt || '—';
+  code.scene = (scene || '').split('\n').filter(l => l.trim()).map(l => [l, true]);
+  code.logic = (logic || '').replace(/\n$/, '').split('\n').filter((l, i, a) => a.length > 1 || l).map(l => [l, true]);
+  renderCode();
+}
+function addCode(sec, line, ok) {
+  code[sec].push([line, ok]);
+  if (autoTab && tab !== sec) { tab = sec; }
+  renderCode(true);
+}
+function renderCode(follow) {
+  $('#nscene').textContent = code.scene.length; $('#nlogic').textContent = code.logic.length;
+  $('#tscene').classList.toggle('on', tab === 'scene'); $('#tlogic').classList.toggle('on', tab === 'logic');
+  const el = $('#code'), atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+  el.textContent = '';
+  for (const [l, ok] of code[tab]) {
+    const d = document.createElement('div');
+    d.textContent = l || ' ';
+    if (!ok) { d.className = 'bad'; d.title = 'the scene parser skipped this line'; }
+    el.appendChild(d);
+  }
+  if (follow && atEnd || follow === undefined && BUSY.has(phase)) el.scrollTop = el.scrollHeight;
+}
+$('#tscene').onclick = () => { tab = 'scene'; autoTab = false; renderCode(); };
+$('#tlogic').onclick = () => { tab = 'logic'; autoTab = false; renderCode(); };
+
+function setRefiner(r) {
+  if (!r || !r.state) return;
+  $('#refbox').style.display = '';
+  $('#refstate').textContent = r.state + (r.detail ? ` · ${r.detail}` : '');
+  const c = r.chunk_ms || {}, f = v => v === undefined || v === null ? '-' : v;
+  $('#reftime').textContent = r.chunk_ms ? [
+    `model   ${f(r.model_fps)} frames/s (needs 24) · 12-frame chunk ${f(c.wall_ms)} ms, frames out after ${f(c.frames_ms)} ms`,
+    `  dino ${f(c.dino_ms)} · DiT 4 steps ${f(c.gen_diffuse_ms)} · TAEHV ${f(c.gen_decode_ms)} · jpeg ${f(c.jpeg_ms)} → sent · kv update ${f(c.finalize_ms)}`,
+    `  chunk sent → frames back ${f(c.rtt_ms)} ms (in the worker queue ${f(c.queued_ms)})`,
+    `world   ${f(st.server && st.server.world_hz)} ticks/s · gate waits ${r.gate_ms} ms · whole-tick waits ${r.hold_ticks}`,
+    `play    delay ${f(r.delay_ms)} ms · lag ${f(r.lag_ms)} ms · queue ${r.queue} · chunks sent/back/done ${r.sent}/${r.recv}/${r.done}`,
+  ].join('\n') : '';
+  if (r.look) {
+    $('#reflook').style.display = '';
+    $('#refprompt').textContent = r.look.video_prompt; $('#refcap').textContent = r.look.caption;
+  }
+}
+
+function setPhase(p, d) {
+  phase = p; detail = d || '';
+  const el = $('#phase');
+  el.textContent = p + (d && p !== 'failed' && p !== 'fixing' ? ` · ${d.split('\n').pop().slice(0, 60)}` : '');
+  el.className = p === 'live' ? 'live' : p === 'failed' ? 'failed' : BUSY.has(p) ? 'busy' : '';
+  $('#intro').style.display = p === 'empty' ? '' : 'none';
+  $('#stop').style.display = BUSY.has(p) && p !== 'starting' ? '' : 'none';
+  $('#cross').style.display = p === 'live' ? 'block' : 'none';
+  updateBanner();
+}
+function updateBanner() {
+  const b = $('#banner'), t = $('#btitle'), dd = $('#bdetail');
+  let title = '', spin = BUSY.has(phase), err = '';
+  if (phase === 'writing') title = detail === 'logic' ? `The model is writing the logic… ${code.logic.length} lines`
+                                                     : `The model is building the scene… ${code.scene.length} lines`;
+  else if (phase === 'testing') title = 'Testing the logic headless…';
+  else if (phase === 'fixing') { title = 'The logic hit an error; the model is fixing it…'; err = detail; }
+  else if (phase === 'starting') title = 'Starting the world…';
+  else if (phase === 'failed') { title = 'The logic does not work'; err = detail; }
+  else if (phase === 'stopped') title = 'Stopped. Type a new prompt, or ask the model to finish the logic.';
+  b.style.display = title ? 'block' : 'none';
+  t.innerHTML = (spin ? '<span class="spin"></span>' : '') + escapeHtml(title);
+  dd.style.display = err ? '' : 'none';
+  dd.textContent = err;
+  $('#bacts').style.display = (phase === 'failed' || phase === 'stopped') && code.logic.length ? 'flex' : 'none';
+}
+function escapeHtml(s) { return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function setHelp(h) { $('#help').textContent = h || ''; $('#help').style.display = h ? '' : 'none'; }
+function setHud(h) { $('#hud').textContent = h || ''; $('#hud').style.display = h ? 'block' : 'none'; }
+function setCost(w, s) {
+  if (w === undefined) return;
+  $('#cost').textContent = `$${(+w).toFixed(4)} this world` + (s !== undefined ? ` · $${(+s).toFixed(4)} this session` : '');
+}
+function say(text, ms = 4500) {
+  const box = $('#says');
+  while (box.children.length >= 4) box.firstChild.remove();
+  const d = document.createElement('div');
+  d.className = 'say'; d.textContent = text; box.appendChild(d);
+  setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 700); }, ms);
+}
+function clearSays() { $('#says').textContent = ''; }
+
+function showWorlds(list) {
+  const box = $('#worlds');
+  box.textContent = '';
+  for (const w of list || []) {
+    const d = document.createElement('div');
+    d.dataset.dir = w.dir;
+    d.title = `${w.dir}\n${w.prompt}` + (w.cost != null ? `\n$${w.cost}` : '');
+    d.innerHTML = (w.ok === false ? '<span class="x">✗</span> ' : '') + escapeHtml(w.prompt);
+    d.onclick = () => send({ t: 'load', dir: w.dir });
+    box.appendChild(d);
+  }
+  markWorlds();
+}
+function markWorlds() { for (const d of $('#worlds').children) d.classList.toggle('cur', d.dataset.dir === curDir); }
+
+// ------------------------------------------------------------------ prompt + buttons
+function submit(text) {
+  text = (text ?? promptEl.value).trim();
+  if (!text) return;
+  send({ t: 'prompt', text });
+  promptEl.blur(); view.focus();
+}
+$('#go').onclick = () => submit();
+$('#stop').onclick = () => send({ t: 'stop' });
+$('#restart').onclick = () => send({ t: 'restart' });
+$('#brestart').onclick = () => send({ t: 'restart' });
+$('#bfix').onclick = () => send({ t: 'fix' });
+$('#rec').onclick = () => send({ t: 'rec', on: !recOn });
+for (const ex of EXAMPLES) {
+  const b = document.createElement('button');
+  b.className = 'chip'; b.textContent = ex;
+  b.onclick = () => { promptEl.value = ex; submit(ex); };
+  $('#chips').appendChild(b);
+}
+for (const b of document.querySelectorAll('#views button')) b.onclick = () => {
+  send({ t: 'view', v: b.dataset.v });
+  for (const o of document.querySelectorAll('#views button')) o.classList.toggle('on', o === b);
+};
+
+// ------------------------------------------------------------------ input: every key goes to the world
+const NAMED = { Space: 'space', ShiftLeft: 'shift', ShiftRight: 'shift', ControlLeft: 'ctrl', ControlRight: 'ctrl',
+                AltLeft: 'alt', AltRight: 'alt', Enter: 'enter', NumpadEnter: 'enter', ArrowLeft: 'left',
+                ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Backspace: 'backspace', Minus: '-', Equal: '=',
+                Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']' };
+function keyName(c) {
+  if (c.startsWith('Key')) return c.slice(3).toLowerCase();
+  if (c.startsWith('Digit')) return c.slice(5);
+  if (/^Numpad\d$/.test(c)) return c.slice(6);
+  return NAMED[c] || null;
+}
+const typing = e => ['INPUT', 'TEXTAREA'].includes(e.target.tagName);
+addEventListener('keydown', e => {
+  if (e.target === promptEl) { if (e.key === 'Enter') { e.preventDefault(); submit(); } return; }
+  if (typing(e) || e.ctrlKey && e.code !== 'ControlLeft' && e.code !== 'ControlRight' || e.metaKey) return;
+  const k = keyName(e.code);
+  if (!k) return;
+  e.preventDefault();
+  held.add(k);
+  if (!e.repeat) pressed.add(k);
+});
+addEventListener('keyup', e => { const k = keyName(e.code); if (k) held.delete(k); });
+addEventListener('blur', () => held.clear());
+view.addEventListener('mousedown', e => {
+  if (document.pointerLockElement === view) { if (e.button === 0) clicks++; return; }
+  view.focus();
+  if (phase === 'live' && view.requestPointerLock) view.requestPointerLock();
+});
+document.addEventListener('mousemove', e => {
+  if (document.pointerLockElement === view) { mdx += e.movementX; mdy += e.movementY; }
+});
+setInterval(() => {                       // input at ~60 Hz; the server ticks at its own rate
+  send({ t: 'in', held: [...held], pressed: [...pressed], dx: mdx, dy: mdy, click: clicks, ts: performance.now() });
+  pressed.clear(); mdx = mdy = 0; clicks = 0;
+}, 16);
+
+// ------------------------------------------------------------------ minimap + stats
+const rgb = c => `rgb(${c.map(v => Math.round(v * 255)).join(',')})`;
+function drawMap() {
+  const c = mctx, w = map.width, h = map.height;
+  c.fillStyle = '#0b0b0b'; c.fillRect(0, 0, w, h);
+  if (!layout || !layout.kind) return;
+  const W = layout.W, D = layout.D, m = 18;
+  const s = Math.min((w - 2 * m) / W, (h - 2 * m) / D);
+  const ox = (w - W * s) / 2, oy = (h + D * s) / 2;
+  const P = (x, z) => [ox + x * s, oy - z * s];
+  const [x0, y0] = P(0, D);
+  c.fillStyle = rgb(layout.floor); c.fillRect(x0, y0, W * s, D * s);
+  for (const [kind, x, z, pw, pd, yaw, col, solid] of layout.objs) {
+    const [cx, cy] = P(x, z);
+    c.save(); c.translate(cx, cy); c.rotate(yaw * Math.PI / 180);
+    c.fillStyle = rgb(col); c.globalAlpha = solid ? 1 : 0.55;
+    if (kind === 'box') c.fillRect(-pw * s / 2, -pd * s / 2, pw * s, pd * s);
+    else { c.beginPath(); c.arc(0, 0, pw * s / 2, 0, 2 * Math.PI); c.fill(); }
+    c.restore();
+  }
+  c.strokeStyle = layout.kind === 'room' ? '#e8e8e8' : 'rgba(232,232,232,.35)'; c.lineWidth = 3;
+  c.strokeRect(x0, y0, W * s, D * s);
+  if (cam && !overview) {
+    const [px, py] = P(cam[0], cam[2]), a = cam[3] * Math.PI / 180, half = cam[5] / 2 * Math.PI / 180;
+    c.fillStyle = 'rgba(255, 214, 80, 0.28)';
+    c.beginPath(); c.moveTo(px, py); c.arc(px, py, 2.5 * s, a - half - Math.PI / 2, a + half - Math.PI / 2); c.closePath(); c.fill();
+    c.fillStyle = '#ffd34d'; c.beginPath(); c.arc(px, py, 8, 0, 2 * Math.PI); c.fill();
+  }
+}
+setInterval(() => {
+  const now = performance.now(), dt = (now - st.last) / 1000;
+  const fps = st.frames / dt, rfps = st.rframes / dt;
+  st.frames = st.rframes = 0; st.last = now;
+  const lat = st.lat.length ? st.lat.reduce((a, b) => a + b, 0) / st.lat.length : NaN;
+  st.lat = [];
+  const s = st.server, f = (v, d = 1) => (v === undefined || Number.isNaN(v)) ? '-' : (+v).toFixed(d);
+  $('#stats').textContent = [
+    `stream  ${f(fps)} fps · input→frame ${f(lat, 0)} ms`,
+    `server  ${f(s.tick_hz)} Hz · render ${f(s.render_ms)} · jpeg ${f(s.encode_ms)} · logic ${f(s.logic_ms, 2)} ms`,
+    `device  ${cfg ? `${cfg.device} ${cfg.W}×${cfg.H}` : '-'} · ${s.clients ?? '-'} page(s)`,
+    cam && !overview ? `camera  x ${cam[0].toFixed(2)} y ${cam[1].toFixed(2)} z ${cam[2].toFixed(2)} yaw ${cam[3].toFixed(0)}° pitch ${cam[4].toFixed(0)}°`
+                     : 'camera  overview',
+    `refiner ${s.refiner ?? '-'}` + (rfps ? ` · shown ${f(rfps)} fps · ${st.lag} ticks behind the proxy` : ''),
+  ].join('\n');
+  $('#rec').textContent = recOn ? `■ stop (${s.rec_ticks || 0})` : '● record';
+  $('#rec').classList.toggle('on', recOn);
+  $('#hint').style.display = phase === 'live' && document.pointerLockElement !== view ? 'block' : 'none';
+  if (BUSY.has(phase)) updateBanner();
+  drawMap();
+}, 250);
+
+connect();
+</script>
+</body>
+</html>

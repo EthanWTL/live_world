@@ -1,0 +1,79 @@
+=== SCENE ===
+room 12 18 3.2 floor=#23262b wall=#3a3f46 ceil=#2b2f35
+start 6 1.2 10
+box platform 6 0 9 10.8 0.08 16 #2a2f35
+box track_left 2.2 -0.45 9 3.2 0.45 16 #14161a
+box track_right 9.8 -0.45 9 3.2 0.45 16 #14161a
+box edge_line 6 0.081 9 10.8 0.01 16 #e6d26a solid=0
+box bench1.seat 2.2 0.45 4.2 1.8 0.12 0.5 #8b5e3c
+box bench1.leg_l 1.3 0 4.2 0.1 0.45 0.4 #4a4f55
+box bench1.leg_r 3.1 0 4.2 0.1 0.45 0.4 #4a4f55
+box bench1.back 2.2 0.57 3.95 1.8 0.55 0.08 #735038
+box bench2.seat 9.8 0.45 5.1 1.8 0.12 0.5 #8b5e3c
+box bench2.leg_l 8.9 0 5.1 0.1 0.45 0.4 #4a4f55
+box bench2.leg_r 10.7 0 5.1 0.1 0.45 0.4 #4a4f55
+box bench2.back 9.8 0.57 4.85 1.8 0.55 0.08 #735038
+box vending.body 10.7 0 13.6 1.0 2.2 0.8 #d9dde3
+box vending.panel 10.7 0.18 13.96 0.92 1.8 0.04 #aab4bf
+box vending.slot 10.7 0.75 14.0 0.45 0.08 0.02 #1b1d22 solid=0
+box vending.glass 10.7 1.25 13.97 0.78 0.65 0.03 #87b7d6
+box vending.button1 10.34 0.95 13.98 0.05 0.05 0.01 #e25b5b
+box vending.button2 10.5 0.95 13.98 0.05 0.05 0.01 #5be27a
+box vending.button3 10.66 0.95 13.98 0.05 0.05 0.01 #5b7be2
+box vending.button4 10.82 0.95 13.98 0.05 0.05 0.01 #e2d25b
+box vending.button5 10.98 0.95 13.98 0.05 0.05 0.01 #e25bd7
+box vending_tray.drawer 10.7 0.32 13.98 0.42 0.08 0.18 #6b727a
+box gate.post_l 5.4 0 8.9 0.2 1.25 0.2 #8a8f96
+box gate.post_r 6.6 0 8.9 0.2 1.25 0.2 #8a8f96
+box gate.bar_l 5.44 0.98 8.9 0.12 0.18 1.2 #c8ccd2
+box gate.bar_r 6.56 0.98 8.9 0.12 0.18 1.2 #c8ccd2
+box gate.arm_l 5.95 0.86 8.9 0.6 0.08 0.08 #f0c85a
+box gate.arm_r 6.05 0.86 8.9 0.6 0.08 0.08 #f0c85a
+box gate.reader 5.95 0.45 8.5 0.16 0.3 0.16 #3ddc97
+sphere sign1 3.0 2.2 1.0 0.3 #bfc7d1
+box sign1.panel 3.0 1.95 1.0 1.8 0.5 0.08 #e8edf2
+box sign2.panel 9.0 1.95 1.0 1.8 0.5 0.08 #e8edf2
+box pillar1 2.0 0 12.5 0.4 2.6 0.4 #555b62
+box pillar2 4.4 0 14.8 0.4 2.6 0.4 #555b62
+box pillar3 8.0 0 3.3 0.4 2.6 0.4 #555b62
+box pillar4 10.0 0 7.2 0.4 2.6 0.4 #555b62
+box adboard 1.0 1.2 15.0 1.4 0.8 0.06 #dfe8ff
+box mapboard 11.0 1.1 2.0 0.8 1.0 0.06 #e9e0c8
+sphere ceiling_light1 3.0 3.0 4.0 0.12 #f7f1c8
+sphere ceiling_light2 6.0 3.0 9.0 0.12 #f7f1c8
+sphere ceiling_light3 9.0 3.0 14.0 0.12 #f7f1c8
+=== LOGIC ===
+HELP = "WASD移动，鼠标或方向键看向四周。E或点击：买饮料、通过闸机。"
+
+def setup(w):
+    w.state.update(gate=0.0, gate_to=0.0, vend=False, arm=0.0, arm_to=0.0, pulse=0.0)
+
+def update(w, inp, dt):
+    c, h, st = w.cam, inp.held, w.state
+    c.yaw += inp.mouse_dx * 0.15 + (("right" in h) - ("left" in h)) * 90 * dt
+    c.pitch = max(-80, min(80, c.pitch - inp.mouse_dy * 0.15 + (("up" in h) - ("down" in h)) * 60 * dt))
+    f, s = ("w" in h) - ("s" in h), ("d" in h) - ("a" in h)
+    if f or s:
+        sp = (2.8 if "shift" in h else 1.4) * dt / math.hypot(f, s)
+        a = math.radians(c.yaw)
+        c.x, c.z = w.collide(c.x + sp * (f * math.sin(a) + s * math.cos(a)),
+                             c.z + sp * (f * math.cos(a) - s * math.sin(a)))
+    if "e" in inp.pressed or inp.click:
+        if w.near("vending.body", 1.8) or w.looking_at("vending.body", 3):
+            st["vend"] = True
+            w.obj("vending.slot").color = "#ffd76a"
+            w.say("你在自动售货机上买了一瓶饮料。")
+        elif w.near("gate.post_l", 1.6) or w.looking_at("gate.reader", 3):
+            st["gate_to"] = 1 - st["gate_to"]
+            st["arm_to"] = 1 - st["arm_to"]
+            w.say("闸机已打开。" if st["gate_to"] else "闸机已关闭。")
+    st["gate"] += max(-2 * dt, min(2 * dt, st["gate_to"] - st["gate"]))
+    st["arm"] += max(-3 * dt, min(3 * dt, st["arm_to"] - st["arm"]))
+    w.offset("gate.arm_l", -0.45 * st["gate"] * st["arm"], 0, 0)
+    w.offset("gate.arm_r", 0.45 * st["gate"] * st["arm"], 0, 0)
+    w.obj("gate.reader").color = "#57f0a8" if st["gate"] > 0.5 else "#3ddc97"
+    if st["vend"]:
+        t = 0.5 + 0.5 * math.sin(w.t * 7)
+        w.obj("vending.slot").color = "#ffd76a" if t > 0.5 else "#d9dde3"
+        w.obj("vending_tray.drawer").x = 10.7
+        w.obj("vending_tray.drawer").z = 13.98 + 0.12 * math.sin(w.t * 6) * 0.5

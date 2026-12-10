@@ -1,0 +1,69 @@
+{
+ "prompt": "a small bakery where you can take bread from the shelves",
+ "ok": true,
+ "error": null,
+ "t_generate": 14.09,
+ "t_total": 14.29,
+ "repairs": 0,
+ "cost_usd": 0.01139,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-5.4-mini",
+   "effort": "none",
+   "t_first_token": 2.18,
+   "t_total": 14.08,
+   "aborted": null,
+   "input_tokens": 3264,
+   "cached_tokens": 0,
+   "output_tokens": 1987,
+   "cost_usd": 0.01139,
+   "tok_per_s": 167.0,
+   "t_scene": 11.26,
+   "scene_lines": 43,
+   "logic_lines": 31
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 0.61,
+   "says": [
+    "You take a loaf of bread.",
+    "Nothing to take here.",
+    "You take a loaf of bread.",
+    "You take a loaf of bread.",
+    "You take a loaf of bread.",
+    "You take a loaf of bread.",
+    "You take a loaf of bread.",
+    "Nothing to take here.",
+    "You take a loaf of bread.",
+    "Nothing to take here.",
+    "Nothing to take here.",
+    "Nothing to take here.",
+    "Nothing to take here.",
+    "Nothing to take here.",
+    "You take a loaf of bread.",
+    "You take a loaf of bread.",
+    "You take a loaf of bread.",
+    "You take a loaf of bread.",
+    "You take a loaf of bread.",
+    "You take a loaf of bread."
+   ],
+   "probed": [
+    "loaves1",
+    "loaves2",
+    "loaves3",
+    "loaves4",
+    "loaves5",
+    "loaves6",
+    "loaves7",
+    "loaves8",
+    "loaves9",
+    "loaves10"
+   ],
+   "ticks": 198,
+   "ms_per_tick": 0.84
+  }
+ ]
+}

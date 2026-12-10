@@ -1,0 +1,55 @@
+{
+ "prompt": "a kitchen where you can open the fridge, turn on the stove and the kettle starts to steam",
+ "ok": true,
+ "error": null,
+ "t_generate": 21.15,
+ "t_total": 21.31,
+ "repairs": 0,
+ "cost_usd": 0.00941,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6.1-terra",
+   "effort": "none",
+   "t_first_token": 0.75,
+   "t_total": 21.15,
+   "aborted": null,
+   "input_tokens": 3272,
+   "cached_tokens": 3244,
+   "output_tokens": 1843,
+   "cost_usd": 0.00941,
+   "tok_per_s": 90.4,
+   "t_scene": 12.92,
+   "scene_lines": 34,
+   "logic_lines": 40
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "The stove warms up and the kettle starts steaming.",
+    "The stove and kettle cool down.",
+    "The stove warms up and the kettle starts steaming.",
+    "The stove and kettle cool down.",
+    "The stove warms up and the kettle starts steaming.",
+    "The stove and kettle cool down.",
+    "The fridge opens.",
+    "The fridge closes.",
+    "The fridge opens.",
+    "The fridge closes."
+   ],
+   "probed": [
+    "stove",
+    "burner",
+    "kettle",
+    "steam",
+    "fridge",
+    "fridge_door"
+   ],
+   "ticks": 174,
+   "ms_per_tick": 0.82
+  }
+ ]
+}

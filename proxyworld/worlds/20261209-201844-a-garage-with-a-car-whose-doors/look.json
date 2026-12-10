@@ -1,0 +1,9 @@
+{
+ "caption": "A neutral eye-level view into a garage centers on one car facing the camera, with both side doors swung open and partially obscuring its sides. A small bucket is partly visible behind the car on the right. Shelving and a work surface occupy the left side, with the shelves partly hidden behind the open door; the car fills the foreground and midground, while the bare rear wall spans the background. Visual style: Realistic photographic detail with a dark blue painted car, worn wooden garage shelving, concrete surfaces, and soft, natural-looking overhead illumination.",
+ "video_prompt": "Cinematic photorealism. A lived-in residential garage with concrete flooring and walls, wooden storage shelving and a workbench, a blue car with reflective glass and rubber tires, a small bucket, stacked tires, a floor mat, and a traffic cone. The camera moves slowly through the garage, maintaining a natural view of the stationary car as its two side doors swing open and the segmented overhead garage door rises or lowers along its tracks; overhead fixtures provide subdued indoor light. Keep the layout and identities of objects; no text, and no people or creatures that are not part of this world.",
+ "scene": "A neutral eye-level view into a garage centers on one car facing the camera, with both side doors swung open and partially obscuring its sides. A small bucket is partly visible behind the car on the right. Shelving and a work surface occupy the left side, with the shelves partly hidden behind the open door; the car fills the foreground and midground, while the bare rear wall spans the background.",
+ "style": "Realistic photographic detail with a dark blue painted car, worn wooden garage shelving, concrete surfaces, and soft, natural-looking overhead illumination.",
+ "model": "gpt-6-luna",
+ "cost_usd": 0.00042,
+ "t": 3.32
+}

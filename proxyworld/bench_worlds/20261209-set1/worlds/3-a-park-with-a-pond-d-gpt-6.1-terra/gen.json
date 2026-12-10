@@ -1,0 +1,45 @@
+{
+ "prompt": "a park with a pond, ducks swimming around and a bench",
+ "ok": true,
+ "error": null,
+ "t_generate": 18.89,
+ "t_total": 18.99,
+ "repairs": 0,
+ "cost_usd": 0.01129,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6.1-terra",
+   "effort": "none",
+   "t_first_token": 1.25,
+   "t_total": 18.89,
+   "aborted": null,
+   "input_tokens": 3265,
+   "cached_tokens": 0,
+   "output_tokens": 1606,
+   "cost_usd": 0.01129,
+   "tok_per_s": 91.0,
+   "t_scene": 11.83,
+   "scene_lines": 32,
+   "logic_lines": 36
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "You sit and enjoy the pond.",
+    "You stand up."
+   ],
+   "probed": [
+    "bench",
+    "duck1",
+    "duck2",
+    "duck3"
+   ],
+   "ticks": 162,
+   "ms_per_tick": 0.47
+  }
+ ]
+}

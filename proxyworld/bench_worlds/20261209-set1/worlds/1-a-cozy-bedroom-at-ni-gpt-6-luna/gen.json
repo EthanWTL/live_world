@@ -1,0 +1,53 @@
+{
+ "prompt": "a cozy bedroom at night with a sleeping cat, a record player and a ceiling fan",
+ "ok": true,
+ "error": null,
+ "t_generate": 11.1,
+ "t_total": 11.21,
+ "repairs": 0,
+ "cost_usd": 0.00096,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6-luna",
+   "effort": "none",
+   "t_first_token": 0.99,
+   "t_total": 11.1,
+   "aborted": null,
+   "input_tokens": 3270,
+   "cached_tokens": 3244,
+   "output_tokens": 1850,
+   "cost_usd": 0.00096,
+   "tok_per_s": 183.1,
+   "t_scene": 7.17,
+   "scene_lines": 36,
+   "logic_lines": 42
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "The ceiling fan starts turning.",
+    "The fan slows to a stop.",
+    "The bedside lamp glows softly.",
+    "The lamp goes dark.",
+    "A gentle record begins to play.",
+    "The record player falls quiet.",
+    "The bedside lamp glows softly.",
+    "The lamp goes dark.",
+    "The ceiling fan starts turning.",
+    "The fan slows to a stop."
+   ],
+   "probed": [
+    "lamp",
+    "record_player",
+    "cat",
+    "fan"
+   ],
+   "ticks": 162,
+   "ms_per_tick": 0.54
+  }
+ ]
+}

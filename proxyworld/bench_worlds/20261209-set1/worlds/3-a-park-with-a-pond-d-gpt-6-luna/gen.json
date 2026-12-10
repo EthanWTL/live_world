@@ -1,0 +1,42 @@
+{
+ "prompt": "a park with a pond, ducks swimming around and a bench",
+ "ok": true,
+ "error": null,
+ "t_generate": 10.82,
+ "t_total": 11.13,
+ "repairs": 0,
+ "cost_usd": 0.00125,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-6-luna",
+   "effort": "none",
+   "t_first_token": 0.74,
+   "t_total": 10.82,
+   "aborted": null,
+   "input_tokens": 3265,
+   "cached_tokens": 0,
+   "output_tokens": 1843,
+   "cost_usd": 0.00125,
+   "tok_per_s": 182.8,
+   "t_scene": 7.64,
+   "scene_lines": 44,
+   "logic_lines": 33
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.3,
+   "says": [
+    "A peaceful place to rest beside the pond.",
+    "A peaceful place to rest beside the pond."
+   ],
+   "probed": [
+    "bench"
+   ],
+   "ticks": 144,
+   "ms_per_tick": 2.02
+  }
+ ]
+}

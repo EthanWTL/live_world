@@ -1,0 +1,57 @@
+{
+ "prompt": "\u4e00\u4e2a\u53ef\u4ee5\u5f00\u5173\u706f\u3001\u62c9\u5f00\u7a97\u5e18\u7684\u5367\u5ba4\uff0c\u7a97\u5916\u4e0b\u7740\u96e8",
+ "ok": true,
+ "error": null,
+ "t_generate": 11.47,
+ "t_total": 11.58,
+ "repairs": 0,
+ "cost_usd": 0.00967,
+ "calls": [
+  {
+   "what": "world",
+   "model": "gpt-5.4-mini",
+   "effort": "none",
+   "t_first_token": 0.37,
+   "t_total": 11.47,
+   "aborted": null,
+   "input_tokens": 3298,
+   "cached_tokens": 3072,
+   "output_tokens": 2061,
+   "cost_usd": 0.00967,
+   "tok_per_s": 185.6,
+   "t_scene": 7.4,
+   "scene_lines": 37,
+   "logic_lines": 42
+  }
+ ],
+ "tests": [
+  {
+   "ok": true,
+   "moved": 1.4,
+   "says": [
+    "\u4f60\u62c9\u5f00\u4e86\u7a97\u5e18\u3002",
+    "\u4f60\u628a\u7a97\u5e18\u62c9\u56de\u6765\u4e86\u3002",
+    "\u4f60\u62c9\u5f00\u4e86\u7a97\u5e18\u3002",
+    "\u4f60\u628a\u7a97\u5e18\u62c9\u56de\u6765\u4e86\u3002",
+    "\u4f60\u62c9\u5f00\u4e86\u7a97\u5e18\u3002",
+    "\u4f60\u628a\u7a97\u5e18\u62c9\u56de\u6765\u4e86\u3002",
+    "\u4f60\u62c9\u5f00\u4e86\u7a97\u5e18\u3002",
+    "\u4f60\u628a\u7a97\u5e18\u62c9\u56de\u6765\u4e86\u3002",
+    "\u4f60\u62c9\u5f00\u4e86\u7a97\u5e18\u3002",
+    "\u4f60\u628a\u7a97\u5e18\u62c9\u56de\u6765\u4e86\u3002",
+    "\u706f\u4eae\u4e86\u3002",
+    "\u706f\u5173\u4e86\u3002"
+   ],
+   "probed": [
+    "lamp",
+    "window",
+    "curtain_l",
+    "curtain_r",
+    "rain",
+    "ceiling_lamp"
+   ],
+   "ticks": 174,
+   "ms_per_tick": 0.49
+  }
+ ]
+}
