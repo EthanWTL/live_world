@@ -1,0 +1,10 @@
+Draw the world described below as one photograph: exactly what a person sees at the moment they step into it.
+- The camera stands just inside the entrance (outdoors: at the edge of the area), at eye height 1.6 m, level, looking
+  straight into the place, so that most of it is in view.
+- A 24 mm lens (75 degrees horizontal field of view), no fisheye, straight verticals.
+- Every thing the description names is clearly visible, at real-world size, with free floor between the camera and the
+  far side. A believable, tidy place with a moderate number of distinct objects.
+- Photorealistic, natural light that fits the place. No people or animals unless the description has them; no text
+  overlays, borders, insets or collage.
+
+World: {prompt}

@@ -6,7 +6,7 @@
 - 'pin' keeps the selection of the query the page shows, not a newer one the page has not shown yet;
 - a result says 'frozen' only if the memory it used was frozen (all results of one freeze: one pool version).
 
-    cd live_world && /sfs/gpfs/tardis/project/sds-rise/ethan/miniforge3/envs/behavior/bin/python -m pytest proxyworld/tests -q
+    python -m pytest proxyworld/tests -q
 """
 from __future__ import annotations
 

@@ -1,0 +1,8 @@
+# App / proxy renderer (Python 3.10). The optional EdenLive worker has its own environment.
+torch==2.6.0
+torchvision==0.21.0
+numpy==1.26.4
+websockets==16.0
+openai==2.44.0
+Pillow==11.0.0
+imageio-ffmpeg==0.6.0

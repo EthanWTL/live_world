@@ -1,6 +1,6 @@
 """Frame numbering of the app around Reference Debug (the panel itself is checked live by ui_refdebug.py).
 
-    cd live_world && /sfs/gpfs/tardis/project/sds-rise/ethan/miniforge3/envs/behavior/bin/python -m pytest proxyworld/tests -q
+    python -m pytest proxyworld/tests -q
 
 The real App tick loop (run / step) and go_live, with a stand-in for the logic process (answers after a short delay,
 like the subprocess) and a recorder in place of RefDebug.

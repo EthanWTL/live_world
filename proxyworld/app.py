@@ -4,7 +4,8 @@
 
 The server starts empty and waits for a prompt from the page.  Then:
 
-  prompt ──► worldgen (OpenAI, streamed) ──scene lines──► Mirror ──► GPU render ──► JPEG ──► browser (builds up live)
+  prompt ──► concept picture (gpt-6.3-astra draws the view from the start; shown on the page; EdenLive's first frame)
+         ──► worldgen (OpenAI, streamed, sees the picture) ──scene lines──► Mirror ──► GPU render ──► JPEG ──► browser
                         └──logic code──► dry_run (headless test) ──error──► model fixes it ──► ...
   keys / mouse ──► LogicProcess.tick: the model's update(w, inp, dt) in a sandboxed subprocess
                ──► object + camera changes ──► Mirror ──► render ──► browser   (+ refiner slot, recorder)
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import json
 import math
 import re
@@ -34,6 +36,7 @@ from torchvision.io import encode_jpeg
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
 
+from . import concept as concepts
 from . import refiner as refiners
 from .camera import Pose, c2w_opencv, intrinsics, overview
 from .refdebug import RefDebug, _jpegs
@@ -44,7 +47,7 @@ from .worldgen import (DEFAULT_EFFORT, DEFAULT_FALLBACK, DEFAULT_MODEL, WORLDS, 
                        merge_scene, new_world_dir, test_and_repair)
 
 HERE = Path(__file__).resolve().parent
-BUSY = ("writing", "testing", "fixing")
+BUSY = ("imagining", "writing", "testing", "fixing")
 MAX_QUEUED_EDITS = 5
 
 
@@ -146,6 +149,12 @@ class BuildCB(Callbacks):
             app.mirror.reset()
             app.scene_text = app.code = ""
             app.broadcast({"t": "world", "prompt": app.prompt, "dir": app.dir.name if app.dir else ""})
+            if app.concept:                     # the page clears the picture on "world": the picture still holds
+                app.broadcast({"t": "concept", **app.concept})
+
+    def concept(self, jpeg, info):
+        if self._live():
+            self.app.set_concept(jpeg, info)
 
 
 class EditCB(Callbacks):
@@ -212,10 +221,11 @@ def _bearing(dx, dz, yaw):
 class App:
     def __init__(self, a):
         self.a = a
-        if a.refiner.startswith("eden") and (a.res != "1280x704" or a.fps != 24):
-            print(f"[app] --refiner eden: rendering at 1280x704, 24 fps (the model's frame size and rate; "
-                  f"was {a.res} @ {a.fps})", flush=True)
-            a.res, a.fps = "1280x704", 24.0
+        if a.refiner.startswith("eden"):
+            # EdenLive resizes its conditioning frames. Only its output and clock are fixed.
+            a.res, a.fps = a.res or "1280x704", 24.0
+        else:
+            a.res = a.res or "832x480"
         self.W, self.H = map(int, a.res.lower().split("x"))
         self.token = a.token or secrets.token_urlsafe(9)
         self.mirror = Mirror()
@@ -251,9 +261,11 @@ class App:
         self.edits: list[str] = []         # the changes applied to this world, in order
         self.cam = None                    # [x, y, z, yaw, pitch, fov] once the logic runs
         self.setcam = None
+        self.from_start = True
         self.t_live = 0.0
         self.fixes = 0
         self.cost = 0.0
+        self.concept = None                # {"jpg": base64 JPEG, "info": concept.json} of this world's picture
         self.mirror.reset()
         self.layout_dirty = True
         if self.refdbg:
@@ -290,6 +302,17 @@ class App:
         short = self.detail.splitlines()[-1][:120] if self.detail else ""
         print(f"[app] {name}" + (f": {short}" if short else ""), flush=True)
         self.broadcast({"t": "phase", "phase": name, "detail": self.detail, "cost": self.world_cost()})
+
+    def set_concept(self, jpeg: bytes, info: dict):
+        self.concept = {"jpg": base64.b64encode(jpeg).decode(), "info": info}
+        self.broadcast({"t": "concept", **self.concept})
+
+    def concept_cover(self):
+        """The concept picture as the refiner's first frame (uint8 [704, 1280, 3]), or None: only for a rollout that
+        starts where the picture was taken (the world's start, not a camera kept across a fix)."""
+        if not self.dir or not self.from_start or not (self.dir / "concept.png").exists():
+            return None
+        return concepts.load_rgb(self.dir / "concept.png")
 
     def logpath(self):
         """stderr of the logic process (its tracebacks) goes next to a generated world, not into other folders."""
@@ -348,13 +371,14 @@ class App:
     def hello(self):
         return {"t": "hello", "cfg": {"W": self.W, "H": self.H, "fps": self.a.fps, "hfov": self.a.hfov,
                                       "device": str(self.renderer.device), "refiner": self.refiner.name,
-                                      "model": self.a.model,
+                                      "model": self.a.model, "concept_model": self.a.concept_model,
                                       "refdbg": self.refdbg.config() if self.refdbg else None},
                 "refiner": self.refiner.status(),
                 "phase": self.phase, "detail": self.detail, "prompt": self.prompt,
                 "dir": self.dir.name if self.dir else "", "scene": self.scene_text, "logic": self.code,
                 "help": self.help, "hud": self.hud, "cost": self.world_cost(), "session_cost": self.session_cost,
-                "layout": self.mirror.layout(), "worlds": self.worlds(), "edits": self.edits, "edit": self.edit_status}
+                "layout": self.mirror.layout(), "worlds": self.worlds(), "edits": self.edits, "edit": self.edit_status,
+                "concept": self.concept}
 
     # ------------------------------------------------------------------ build / fix / load
     def run_task(self, coro):
@@ -372,7 +396,9 @@ class App:
             self.set_phase("failed", f"{type(e).__name__}: {e}")
 
     def new_gen(self):
-        gen = WorldGen(self.a.model, self.a.effort, self.a.fallback, client=self.api, example=self.a.example)
+        gen = WorldGen(self.a.model, self.a.effort, self.a.fallback, client=self.api, example=self.a.example,
+                       concept_model=self.a.concept_model, concept_quality=self.a.concept_quality,
+                       concept_image_model=self.a.concept_image_model)
         self.api = gen.client
         self.busy_gen = gen
         return gen
@@ -389,7 +415,8 @@ class App:
         d = new_world_dir(prompt)
         self.reset_world(prompt, d)
         wid = self.wid
-        self.set_phase("writing", "scene")                 # the tick loop stops calling the old logic
+        self.set_phase("imagining" if self.a.concept_model != "none" else "writing",
+                       "" if self.a.concept_model != "none" else "scene")   # the tick loop stops calling the old logic
         await self.stop_logic()
         self.broadcast({"t": "world", "prompt": prompt, "dir": d.name})
         gen = self.new_gen()
@@ -441,9 +468,10 @@ class App:
         if WORLDS not in d.parents:                     # work on a copy: fixes and edits rewrite logic.py
             nd = WORLDS / f"{time.strftime('%Y%m%d-%H%M%S')}-{d.name}"
             nd.mkdir(parents=True)
-            for f in ("prompt.txt", "scene.dsl", "logic.py", "edits.jsonl"):
+            for f in ("prompt.txt", "scene.dsl", "logic.py", "edits.jsonl", "concept.png", "concept.json",
+                      "video_prompt.txt"):
                 if (d / f).exists():
-                    (nd / f).write_text((d / f).read_text())
+                    (nd / f).write_bytes((d / f).read_bytes())
             d = nd
         prompt = (d / "prompt.txt").read_text().strip() if (d / "prompt.txt").exists() else d.name
         self.reset_world(prompt, d)
@@ -455,6 +483,12 @@ class App:
             self.mirror.scene_line(ln)
         self.broadcast({"t": "world", "prompt": prompt, "dir": d.name, "scene": self.scene_text, "logic": self.code,
                         "edits": self.edits})
+        if (d / "concept.png").exists():
+            try:
+                info = json.loads((d / "concept.json").read_text()) if (d / "concept.json").exists() else {}
+                self.set_concept(concepts.to_jpeg((d / "concept.png").read_bytes(), concepts.SIZE), info)
+            except (OSError, ValueError) as e:
+                print(f"[app] concept picture of {d.name} not shown: {e}", flush=True)
         await self.go_live()
 
     async def go_live(self, keep_cam=None):
@@ -476,6 +510,7 @@ class App:
         self.mirror.set_all(r["objs"])
         self.cam, self.help, self.hud = r["cam"], r["help"], r.get("hud", "")
         self.setcam = keep_cam[:5] if keep_cam else None
+        self.from_start = not keep_cam                  # this rollout starts where the concept picture was taken
         self.t_live = 0.0
         self.vf0 = None                                 # video frame 0: the rollout's first rendered live tick
         if self.refdbg:
@@ -969,15 +1004,23 @@ def main():
     ap.add_argument("--example", action="store_true",
                     help="put the example world (prompts/example_study) in the system prompt (default: the model only "
                          "gets the format, the API and the rules)")
-    ap.add_argument("--res", default="832x480")
+    ap.add_argument("--concept-model", default=concepts.DEFAULT_CONCEPT_MODEL,
+                    help="draws each new world first; the world LLM builds the scene after the picture and EdenLive "
+                         "starts from it (none = text only, FLUX cover)")
+    ap.add_argument("--concept-quality", default=concepts.DEFAULT_QUALITY, help="low | medium | high")
+    ap.add_argument("--concept-image-model", default=None, help="image model of the tool (default: the API's)")
+    ap.add_argument("--res", help="proxy WxH (default 832x480, or 1280x704 with EdenLive). "
+                                 "Use 640x352 to reduce GPU load. EdenLive output stays 1280x704.")
     ap.add_argument("--fps", type=float, default=30.0)
     ap.add_argument("--hfov", type=float, default=75.0, help="field of view of the overview camera")
     ap.add_argument("--jpeg", type=int, default=85)
     ap.add_argument("--device", default=None)
     ap.add_argument("--refiner", default="none",
-                    help="none | eden (EdenLive 5B worker on GPU $EDEN_GPU, default 1) | eden@SOCKET (running "
+                    help="none | eden (EdenLive 5B worker on the app's GPU, or $EDEN_GPU) | eden@SOCKET (running "
                          "worker) | echo[:chunk[:delay]] | module:fn[:chunk[:stride]]")
     ap.add_argument("--look-model", default=None, help="LLM that writes the refiner's look (default: --model)")
+    ap.add_argument("--no-flux", action="store_true",
+                    help="skip loading FLUX in the EdenLive worker. Without a concept image, start from the proxy.")
     ap.add_argument("--runs", default=str(HERE / "runs"))
     g = ap.add_argument_group("reference memory debug (refdebug.py; proxy-only unless a refiner pairs real frames)")
     g.add_argument("--reference-debug", action="store_true",

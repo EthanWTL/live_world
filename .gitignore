@@ -1,5 +1,35 @@
+# Credentials, local settings and Python environments
 .env
-demos/
-proxyworld/runs/
+.env.*
+!.env.example
+.venv/
+.venv-*/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.DS_Store
+
+# Local research, dataset tools and machine-specific instructions
+/notes/
+/research_notes/
+/reports/
+/DATA_LIST.md
+/command.txt
+/z_steps*
+/demos/
+/demos_proxy/
+/refdata/
+/carla_engine/
+/tools/remote_zip.py
+/tools/render_list.py
+/tools/worldrender_fetch.py
+
+# Local weights, session state and generated outputs
+/models/
+/proxyworld/worlds/
+/proxyworld/bench_worlds/
+/proxyworld/runs/
+/proxyworld/scenes/*.gen.json
+*.log
+*.safetensors

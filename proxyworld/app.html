@@ -13,9 +13,12 @@
   #stage { flex: 1; min-height: 0; display: flex; align-items: safe center; justify-content: safe center; gap: 10px;
            padding: 10px; overflow: auto; flex-wrap: wrap; align-content: safe center; }
   .wrap { position: relative; display: inline-block; line-height: 0; max-width: 100%; }
-  canvas.stream { background: #000; display: block; max-width: 100%; max-height: calc(100vh - 92px);
+  canvas.stream, img.stream { background: #000; display: block; max-width: 100%; max-height: calc(100vh - 92px);
                   width: auto; height: auto; border-radius: 4px; outline: none; }
-  #stage.two canvas.stream { max-height: calc(50vh - 60px); }
+  #stage.two .stream { max-height: calc(50vh - 60px); }
+  .wrap .cap { position: absolute; left: 8px; top: 6px; line-height: 1.45; background: rgba(0,0,0,.6); color: #ddd;
+               border-radius: 3px; padding: 1px 7px; font-size: 12px; pointer-events: none; }
+  #conbox img { width: 100%; display: block; border-radius: 4px; cursor: zoom-in; margin-top: 3px; }
   #view { cursor: crosshair; }
   .ov { position: absolute; pointer-events: none; line-height: 1.45; }
   #intro { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
@@ -146,6 +149,8 @@
       <div class="ov" id="says"></div>
       <div class="ov" id="hint">click the view to play · <kbd>Esc</kbd> releases the mouse · <kbd>/</kbd> types a change</div>
     </div>
+    <div class="wrap" id="cwrap" style="display:none"><img id="cimg" class="stream" alt="concept picture">
+      <span class="cap" id="ccap">concept picture</span></div>
     <div class="wrap" id="rwrap" style="display:none"><canvas id="refined" class="stream" width="832" height="480"></canvas></div>
   </div>
   <div id="bar">
@@ -190,6 +195,8 @@
 <div id="side">
   <div class="row" style="justify-content:space-between"><b>proxyworld</b><span id="conn">connecting…</span></div>
   <div><span class="k">world</span> <span id="curprompt">—</span></div>
+  <div id="conbox" style="display:none"><span class="k" id="conk">concept picture</span><img id="conimg" alt="concept picture"
+    title="drawn first; the scene was built after it, and the refiner starts from it (click: full size)"></div>
   <div id="chbox" style="display:none"><span class="k">changed while playing</span><ol id="edits"></ol></div>
   <div><span class="k">phase</span> <span id="phase">—</span></div>
   <div id="help"></div>
@@ -234,9 +241,9 @@ const EXAMPLES = ['a cozy bedroom at night with a sleeping cat, a record player 
                   'a small bakery where you can take bread from the shelves',
                   'a park with a pond, ducks swimming around and a bench',
                   'a garage with a car whose doors open and a roll-up garage door'];
-const BUSY = new Set(['writing', 'testing', 'fixing', 'starting']);
+const BUSY = new Set(['imagining', 'writing', 'testing', 'fixing', 'starting']);
 let ws = null, cfg = null, phase = 'empty', detail = '', layout = null, cam = null, overview = true, recOn = false;
-let curDir = '', curPrompt = '', tab = 'scene', autoTab = true;
+let curDir = '', curPrompt = '', tab = 'scene', autoTab = true, concept = null;
 const code = { scene: [], logic: [] };
 const chg = { head: '', scene: [], logic: [] };          // the change being written (or the last one)
 const EDIT_BUSY = new Set(['writing', 'testing', 'fixing', 'applying']);
@@ -283,7 +290,7 @@ async function onFrame(buf) {
         if (hdr.ts) st.lat.push(performance.now() - hdr.ts);
       } else {
         if (!cover) { st.rframes++; st.lag = hdr.lag; }
-        if ($('#rwrap').style.display === 'none') { $('#rwrap').style.display = ''; $('#stage').classList.add('two'); }
+        if ($('#rwrap').style.display === 'none') { $('#rwrap').style.display = ''; stageLayout(); }
       }
     }
     bmp.close();
@@ -302,7 +309,7 @@ function onJson(m) {
       setWorld(m.prompt, m.scene, m.logic);
       setHelp(m.help); setHud(m.hud); setCost(m.cost, m.session_cost);
       setPhase(m.phase, m.detail); showWorlds(m.worlds); if (m.refiner) setRefiner(m.refiner);
-      setEdits(m.edits); if (m.edit) setEdit(m.edit);
+      setEdits(m.edits); if (m.edit) setEdit(m.edit); setConcept(m.concept);
       $('#rdbtn').style.display = cfg.refdbg ? '' : 'none';
       if (cfg.refdbg && rd.open) send({ t: 'ref', op: 'panel', on: true });
       log(`connected: ${cfg.W}×${cfg.H} @ ${cfg.fps} Hz on ${cfg.device}, model ${cfg.model}` +
@@ -312,11 +319,12 @@ function onJson(m) {
       curDir = m.dir; cam = null; overview = true;
       setWorld(m.prompt, m.scene || '', m.logic || ''); setHelp(''); setHud(''); clearSays(); autoTab = true;
       setEdits(m.edits); chg.head = ''; chg.scene = []; chg.logic = []; if (tab === 'change') tab = 'scene';
-      setEdit({ state: 'idle', detail: '', request: '', queue: 0 }); renderCode();
+      setEdit({ state: 'idle', detail: '', request: '', queue: 0 }); renderCode(); setConcept(null);
       lastDrawn.proxy = -1;
       log(`new world: ${m.prompt}`);
       break;
     case 'phase': setPhase(m.phase, m.detail); if (m.cost !== undefined) setCost(m.cost); break;
+    case 'concept': setConcept(m); log(`concept picture by ${(m.info || {}).model || '?'} in ${(m.info || {}).t || '?'} s`); break;
     case 'scene': addCode('scene', m.line, m.ok); break;
     case 'logic': addCode('logic', m.line, true); break;
     case 'logic_reset': code.logic = []; renderCode(); break;
@@ -457,6 +465,30 @@ function setRefiner(r) {
   }
 }
 
+// ------------------------------------------------------------------ concept picture (drawn before the scene)
+function setConcept(c) {
+  concept = c && c.jpg ? c : null;
+  const url = concept ? 'data:image/jpeg;base64,' + concept.jpg : '';
+  const i = (concept && concept.info) || {};
+  const what = concept ? `concept picture · ${i.model || ''}${i.t ? ` · ${i.t} s` : ''}` : '';
+  $('#conbox').style.display = concept ? '' : 'none';
+  if (url) { $('#conimg').src = url; $('#cimg').src = url; }
+  $('#conk').textContent = what; $('#ccap').textContent = what;
+  stageLayout();
+}
+function stageLayout() {                   // the picture sits next to the proxy while the scene is built after it
+  const showC = !!concept && phase !== 'live' && phase !== 'empty';
+  $('#cwrap').style.display = showC ? '' : 'none';
+  $('#stage').classList.toggle('two', showC || $('#rwrap').style.display !== 'none');
+}
+$('#conimg').onclick = () => {
+  if (!concept) return;
+  $('#rdfullimg').src = 'data:image/jpeg;base64,' + concept.jpg;
+  $('#rdfullcap').textContent = $('#conk').textContent + (concept.info && concept.info.revised_prompt
+    ? ' — ' + concept.info.revised_prompt : '');
+  $('#rdfull').style.display = 'flex';
+};
+
 function setPhase(p, d) {
   phase = p; detail = d || '';
   const el = $('#phase');
@@ -465,7 +497,7 @@ function setPhase(p, d) {
   $('#intro').style.display = p === 'empty' ? '' : 'none';
   $('#stop').style.display = BUSY.has(p) && p !== 'starting' ? '' : 'none';
   $('#cross').style.display = p === 'live' ? 'block' : 'none';
-  updateBanner(); updateBar();
+  updateBanner(); updateBar(); stageLayout();
 }
 function updateBar() {                     // while a world runs the prompt changes it; "New world" starts over
   const live = phase === 'live';
@@ -479,7 +511,8 @@ function updateBar() {                     // while a world runs the prompt chan
 function updateBanner() {
   const b = $('#banner'), t = $('#btitle'), dd = $('#bdetail');
   let title = '', spin = BUSY.has(phase), err = '';
-  if (phase === 'writing') title = detail === 'logic' ? `The model is writing the logic… ${code.logic.length} lines`
+  if (phase === 'imagining') title = `${(cfg && cfg.concept_model) || 'The image model'} is drawing the world first…`;
+  else if (phase === 'writing') title = detail === 'logic' ? `The model is writing the logic… ${code.logic.length} lines`
                                                      : `The model is building the scene… ${code.scene.length} lines`;
   else if (phase === 'testing') title = 'Testing the logic headless…';
   else if (phase === 'fixing') { title = 'The logic hit an error; the model is fixing it…'; err = detail; }

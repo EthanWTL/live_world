@@ -54,6 +54,12 @@ SAFE_BUILTINS["__build_class__"] = _builtins.__build_class__
 SAFE_BUILTINS["print"] = lambda *a, **k: None
 
 
+class _Random(random.Random):
+    """The logic's `random`: a seeded generator that also works like the module for random.Random(seed), which
+    models write often (2 of 2 worlds on 2026-12-12 lost a repair round to it)."""
+    Random = random.Random
+
+
 def check_code(code: str):
     """Parse and vet the logic. Raises ValueError with a short, fixable reason."""
     try:
@@ -445,7 +451,7 @@ def worker_main():
                 code = m["code"]
                 w = World(Scene.parse(m["scene"]))
                 g = {"__builtins__": SAFE_BUILTINS, "__name__": "logic", "math": math,
-                     "random": random.Random(m.get("seed", 0))}
+                     "random": _Random(m.get("seed", 0))}
                 exec(compile(check_code(code), "<logic>", "exec"), g)
                 if callable(g.get("setup")):
                     g["setup"](w)
@@ -462,7 +468,7 @@ def worker_main():
                     sc = Scene.parse(m["scene"])
                     fresh = World(sc)
                     g2 = {"__builtins__": SAFE_BUILTINS, "__name__": "logic", "math": math,
-                          "random": random.Random(m.get("seed", 0))}
+                          "random": _Random(m.get("seed", 0))}
                     exec(compile(check_code(new_code), "<logic>", "exec"), g2)
                     if callable(g2.get("setup")):
                         g2["setup"](fresh)

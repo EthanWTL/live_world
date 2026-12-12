@@ -1,15 +1,20 @@
 # proxyworld：文字 → 可交互的 proxy 世界 → 实时第一视角（跑在 H200 上）
 
-两轮：
+[快速开始](../README.zh-CN.md) · [EdenLive 安装](../docs/edenlive.md) · [演示视频](../docs/media/live-world.mp4?raw=1)
+
+## 三个模块
+
 1. **框架**（`server.py`）：实时输入输出 + GPU proxy 渲染 + 录制/export + 两个插槽（LLM 写场景、video model 做 refiner）。
-2. **e2e 小软件**（`app.py`，现在的主入口）：server 启动时什么都没有，在网页里输入一句话，LLM 按我们写的 harness
-   **同时写出场景和这个世界的全部 logic**（怎么走、怎么看、按键/点击后发生什么变化、什么东西自己在动），
+2. **e2e 小软件**（`app.py`，现在的主入口）：server 启动时什么都没有，在网页里输入一句话，**先让 astra 出一张图**
+   （站在入口看进去的样子），LLM 再看着这张图、按我们写的 harness **同时写出场景和这个世界的全部 logic**（怎么走、怎么看、按键/点击后发生什么变化、什么东西自己在动），
    server 把场景和代码 load 进来跑，渲染，推回浏览器。世界相关的东西全部由 LLM 写；我们写的只是通用的部分。
 3. **实时 refiner**（`run.sh eden`）：EdenLive 5B 把 proxy 画面实时变成真实感视频，作为第二路画面：
-   LLM 看第一帧写 caption 和视频 prompt → FLUX c2f 生成第一帧 → Wan2.2-5B 按 chunk 自回归，每 0.5 s 出 12 帧。
+   LLM 看第一帧写 caption 和视频 prompt → 第一帧（新世界直接用 astra 那张图；没有图时 FLUX c2f 生成）→
+   Wan2.2-5B 按 chunk 自回归，目标每 0.5 s 出 12 帧。
 
 ```
-浏览器输入 prompt ──► worldgen（OpenAI，流式）──场景行──► Mirror ──► GPU 渲染 ──► JPEG ──► 浏览器（房间一行一行"长出来"）
+浏览器输入 prompt ──► astra 出图（concept.png：入口处看进去的样子；页面上显示；也是 EdenLive 的第一帧）
+                 ──► worldgen（OpenAI，流式，看着这张图写）──场景行──► Mirror ──► GPU 渲染 ──► JPEG ──► 浏览器（房间一行一行"长出来"）
                               └──logic 代码──► dry_run（无头试跑）──出错──► 把错误发回给模型修 ──► ...
 键盘/鼠标 ──► LogicProcess：模型写的 update(w, inp, dt)，在独立子进程里跑（30 Hz）
           ──► 物体/相机的变化 ──► Mirror ──► 渲染 ──► 浏览器   （+ refiner 插槽、录制 → export）
@@ -20,8 +25,9 @@
 在自己的电脑上单卡跑（比如 3090 Ti，纯 proxy + Reference Debug，不用 Eden）：见 [`LOCAL_SETUP.md`](LOCAL_SETUP.md)。
 
 ```bash
-cd /sfs/gpfs/tardis/project/sds-rise/ethan/live_world
-proxyworld/run.sh app                                   # 空的，等你输入 prompt
+proxyworld/run.sh demo                                  # 内置面包店，打开时无需 API Key
+proxyworld/run.sh app                                   # 空的，等你输入 prompt；新世界先出图再建（见下面"先出图"）
+proxyworld/run.sh app --concept-model none              # 不出图，直接从文字写（以前的做法）
 proxyworld/run.sh app --world proxyworld/worlds/<目录>   # 直接打开一个存好的世界（不调 LLM）
 proxyworld/run.sh app --model gpt-6.1-terra --effort none   # 更快更便宜、质量差一档（见下面"选模型"）
 proxyworld/run.sh app --effort high                     # 要最好效果时：同一个模型想得更久（约 2 分钟、约 $0.08 一个世界）
@@ -32,6 +38,7 @@ proxyworld/run.sh app --world proxyworld/worlds/<目录> --reference-debug   # �
 打开打印出来的 `http://127.0.0.1:8770/?token=...`（VSCode 会自动转发端口；不在 VSCode 里就 `ssh -L 8770:localhost:8770 <节点>`）。
 
 - 在下面的输入框写一句话回车（中文英文都行；模型写的提示语会跟 prompt 同一种语言）。
+- 先是 **imagining**：astra 画这个世界（约 15–25 s），图出来以后显示在 proxy 画面旁边和右边面板（点一下看大图和 astra 改写过的 prompt）。
 - 场景边写边出现（从外面俯看的"娃娃屋"视角），右边 SCENE / LOGIC 面板实时显示模型写的代码。
 - logic 写完先在后台无头试跑；没问题就进入第一视角，开始玩。
 - 点一下画面锁定鼠标（Esc 释放）。**所有按键都交给模型写的 logic**：默认是 WASD 走、Shift 跑、鼠标/方向键看、E 或点击交互，
@@ -44,7 +51,28 @@ proxyworld/run.sh app --world proxyworld/worlds/<目录> --reference-debug   # �
   可以连着发几条（最多排 5 条，一条一条做）。想换一个全新的世界用旁边的 **New world**。详见下面"边玩边改"。
 
 不开网页也能跑同一条流水线：`proxyworld/run.sh worldgen "a garage with a car" -o proxyworld/worlds/garage`。
-每个世界存成 `proxyworld/worlds/<时间>-<slug>/`：`prompt.txt scene.dsl logic.py raw.txt gen.json`（时间、token、花费、试跑结果、修复记录）。
+每个世界存成 `proxyworld/worlds/<时间>-<slug>/`：`prompt.txt scene.dsl logic.py raw.txt gen.json`（时间、token、花费、试跑结果、修复记录），
+出了图的还有 `concept.png concept.json`（模型、astra 改写后的 prompt、耗时、花费）。
+
+## 先出图，再建场景（concept picture，`concept.py`，默认开）
+
+新世界从头建的时候（启动时默认没有场景），一句话先交给 **gpt-6.3-astra + 它的 image_generation 工具** 画一张图，
+再让写世界的模型（默认 gpt-6.2-sol）看着这张图写 SCENE + LOGIC：
+
+- 出图的指令在 `prompts/concept.txt`：从入口（户外：从边上）往里看、眼睛 1.6 m、平视、24 mm 镜头（水平 75°，就是 proxy 相机的默认 fov）、
+  描述里提到的东西都看得见、写实。尺寸直接是 EdenLive 的帧大小 1280×704（工具接受任意 16 的倍数）。
+- 写世界那一轮：user 消息变成 `prompts/from_concept.txt` + 这张图（system prompt 不变，缓存照样命中）：
+  照着图建同样大小的空间、东西放在图里的位置、用图里的颜色，start 放在相机站的地方；图里看不到的照描述来。
+- 出图失败（拒绝、超时）就照旧只用文字写，`gen.json` 里记 `concept_error`，不会让整个世界失败。
+- 修 logic（repair）和边玩边改（edit）不带图：那时候场景已经有了。
+- 参数：`--concept-model`（默认 `gpt-6.3-astra`；`none` 关掉）、`--concept-quality low|medium|high`（默认 medium）、
+  `--concept-image-model`（工具背后用哪个 gpt-image，默认让 API 自己选）。`run.sh worldgen` 也有这三个参数。
+- 实测（2026-12-12，两个世界）：出图 17.8 / 25.8 s，写 SCENE + LOGIC 31 / 33 s；出图约 $0.05（astra 文字 token +
+  估算的图片 token：图片 token 不在 usage 里，按 quality 和尺寸估），整个世界 $0.12 左右。
+  这两次都多花了一轮 repair（约 25 s），因为模型写了 `random.Random(19)`；沙箱里的 `random` 现在也支持这个写法（`runtime._Random`）。
+- **EdenLive 的第一帧**：这个世界从 start 开始的 rollout（刚建好、restart、打开存档）直接用这张图当 cover，不跑 FLUX；
+  look.py 写视频 prompt 时也会看到这张图，让 prompt 和第一帧的材质、光线一致。
+  logic 出错修好后从原位置接着玩的 rollout（相机不在 start）还是用 FLUX c2f。条件帧（DINO）一直是 proxy 画面。
 
 ## LLM 写什么：一次调用，两段输出
 
@@ -181,7 +209,7 @@ prompt 里没有任何针对这个任务的提示，不带示例世界。质量�
 
 `sheet.png` 里每格上面是俯看、下面是出生时的第一视角。第一个场景行通常 1–4 s 内出现。
 
-## 实测（这台 udc-an25-1，8× H200 NVL，其中几张常被别人的任务占满；renderer 默认用 cuda:0，占用很小）
+## 早期单卡实测（H200 NVL，纯 proxy）
 
 | 环节 | 数字 |
 |---|---|
@@ -196,25 +224,29 @@ prompt 里没有任何针对这个任务的提示，不带示例世界。质量�
 录制格式：`runs/<世界>/<时间>/traj.jsonl` 每 tick 一行（相机、fov、按着的键、刚按下的键、点击、这 tick 变了的物体），
 第一行带全部物体；`export.py` 照这个回放。`actions.jsonl` 里额外有 `pressed` / `click`（两帧之间按下的键），给 action-conditioned 的 video model 用。
 
-## 实时 refiner：EdenLive 5B（`run.sh eden`，GPU 1）
+## 实时 refiner：EdenLive 5B（`run.sh eden`，默认和 app 同一张卡）
 
 ```bash
-proxyworld/run.sh eden --world proxyworld/worlds/<目录>   # app + EdenLive worker（GPU $EDEN_GPU，默认 1）
+CUDA_VISIBLE_DEVICES=0 proxyworld/run.sh eden --no-flux --res 640x352 --world examples/bakery
+# 模型放到另一张卡：再加 EDEN_GPU=5（物理卡号）
 ```
 
+本次[单卡实测](../docs/edenlive.md#measurements)使用 640×352 的代理画面和 1280×704 的视频输出，应用送出约 13–15 fps。下文保留早期 FLUX 和高分辨率测试作对照。显存同时受代理分辨率、物体数量和是否加载 FLUX 影响。
+
 - 页面上 proxy 旁边多一路 refined 画面；右边的 refiner 面板显示状态、每个 chunk 的耗时和延迟，以及 LLM 写的 caption 和视频 prompt。
+- 第一帧：有 concept 图的世界从 start 开始时就用这张图（面板上写 `cover: the concept picture`），没有参考图时默认走 FLUX c2f，指定 `--no-flux` 则直接用代理画面。
 - 进程结构：
-  - app 跑在 behavior env 里，渲染用 cuda:0；
-  - worker 是 `eden_worker.py`，跑在 edenlive env 里，独占 GPU 1，模型常驻；
+  - app 由 `PROXYWORLD_PY` 或项目的 `.venv` 启动，渲染用 `CUDA_VISIBLE_DEVICES` 的第一张（或 `--device cuda:N`）；
+  - worker 是 `eden_worker.py`，用 `EDEN_PY` 或 `.venv-eden` 启动，默认和 app 同一张卡（`EDEN_GPU` 指定别的），模型常驻；
   - 两者之间是私有 Unix socket（0600）。
 - `--refiner eden@SOCK` 可以连一个已经在跑的 worker，这样重启 app 不用重新加载模型。
 - 文件位置：
-  - 权重：`/scratch/$USER/models/EdenLive`（project 盘满了）；
-  - compile 缓存：`/scratch/$USER/.cache/flashdreams`；
+  - 权重：`EDEN_MODEL_ROOT` 可指定权重目录，本地默认放在 `models/EdenLive/`；
+  - 编译缓存可用 `FLASHDREAMS_CACHE_DIR` 和 `TRITON_CACHE_DIR` 设置；
   - worker 日志：`runs/eden_worker.log`。
 - 授权：FLUX c2f 权重是 FLUX Non-Commercial license，只能做研究用途。
 
-**一个新世界开始时**，世界先暂停，依次做三件事：
+**早期配置的启动流程**（没有参考图且启用了 FLUX）。有参考图时可以跳过第二步。内置示例自带 `video_prompt.txt`，首次打开也跳过第一步。
 1. `look.py`：LLM 看当前第一帧，写三样东西：
    - SCENE caption，按 EdenLive c2f 的规则写；
    - STYLE；
@@ -282,12 +314,11 @@ app 让世界跟着模型的速度走，世界慢 1–3%，不丢帧。
 
 ## Reference Debug（proxy-only：历史参考帧的记忆、选图和 warp）
 
-按 `notes/live_world_reference_debug_agent_prompt.md` 做的，**只用 proxy 帧算**：记忆里存的是推流的 proxy 画面，
+**只用 proxy 帧算**：记忆里存的是推流的 proxy 画面，
 检查的是几何、选图、覆盖和时序，不是真实外观；没接 Eden（`Memory.pair` 已经按 key 收延迟回来的 refined 图，但现在没人调用）。
 
 ```bash
-cd /sfs/gpfs/tardis/project/sds-rise/ethan/live_world
-proxyworld/run.sh app --world proxyworld/worlds/20261209-204726-a-small-bakery-where-you-can-tak --reference-debug
+proxyworld/run.sh demo --reference-debug
 # 可调：--ref-hz 6  --ref-capture-hz 6  --ref-window 4  --ref-max 8  --ref-pool-mode optimize|append_only  --ref-res 416x240
 ```
 
@@ -358,8 +389,8 @@ proxyworld/run.sh app --world proxyworld/worlds/20261209-204726-a-small-bakery-w
 测试：
 
 ```bash
-cd /sfs/gpfs/tardis/project/sds-rise/ethan/live_world
-/sfs/gpfs/tardis/project/sds-rise/ethan/miniforge3/envs/behavior/bin/python -m pytest proxyworld/tests -q   # 93 个；空 GPU 上约 15 s，只用 CPU（CUDA_VISIBLE_DEVICES=""）要十几分钟
+python -m pip install pytest
+python -m pytest proxyworld/tests -q
 ```
 
 - `tests/test_refdebug.py`：受控的房间/箱子场景，对应说明文档第 10 节 1–6：投影往返、z-depth、y 轴翻转、像素中心、分辨率；按 key 配对、epoch 隔离、
@@ -379,8 +410,7 @@ cd /sfs/gpfs/tardis/project/sds-rise/ethan/live_world
   （query 号不倒退、显示的目标最多落后 1 s、不会显示过期、冻结/只用 pool/pin（pin 住的就是点的时候显示的那组）、站着不动时选图不来回跳、空状态、点卡片、
 保存消息、没有页面错误），顺便录一段屏（`refdebug_demo.mp4`）。点了控制按钮之后等到结果反映出来再检查（不是固定等 0.5 s：GPU 忙时不够）。
 
-演示：`runs/20261209-204726-a-small-bakery-where-you-can-tak/refdebug/demo/`（`refdebug_demo.mp4` 约 35 s：清空 → 探索 → 回头 → 冻结 + 只用 pool → pin → 点卡片 → 保存；
-`ui_0*.jpg` 是其中几个时刻）。这段是审查修复之前的代码录的，等有空卡用 `tests/ui_refdebug.py` 重录。
+录屏及界面测试步骤见 [LOCAL_SETUP.md](LOCAL_SETUP.md)。
 
 已知限制：
 
@@ -486,7 +516,8 @@ GPU 分配：renderer 用 `--device cuda:0`（显存占用很小），video mode
 | 文件 | 作用 |
 |---|---|
 | `app.py` / `app.html` | **主入口**：空启动、输入 prompt、流式搭建、试跑/修复、运行 logic、渲染推流、录制、存档列表、边玩边改（队列、预览、切换） |
-| `worldgen.py` | harness：一次调用写 SCENE + LOGIC（流式、护栏、fallback）、试跑 + 让模型修；也能命令行单独跑 |
+| `worldgen.py` | harness：先出图（concept），一次调用写 SCENE + LOGIC（流式、护栏、fallback）、试跑 + 让模型修；也能命令行单独跑 |
+| `concept.py`, `prompts/concept.txt`, `prompts/from_concept.txt` | 先出图：astra 画入口视角的图（1280×704）、给写世界的模型看图的那段话、EdenLive 用的第一帧 |
 | `prompts/world.txt`, `prompts/example_study/` | system prompt；示例世界只在 `--example` 时放进去 |
 | `prompts/edit.txt` | 边玩边改那一轮的 user 消息（玩家位置、之前的改动、这次的话、怎么回） |
 | `runtime.py` | logic 能用的 API（World/Obj/Cam/Input）、子进程沙箱、`dry_run` 试跑、给 renderer 的 `Mirror` |
@@ -503,10 +534,8 @@ GPU 分配：renderer 用 `--device cuda:0`（显存占用很小），video mode
 | `refgeo.py` | 表面台账（单元、面积、版本、排除规则）、带表面 id 的 G-buffer、覆盖签名、warp 检查 |
 | `refmem.py` | 帧、rolling window、长期 pool（安全替换、prune、append_only / 退化）、pool 覆盖统计 |
 | `refquery.py` | 一次 query：召回、精确检查、互补选图、合成；GPU 缓存 |
-| `tests/` | `test_refdebug*.py`（pytest，93 个：基础 + 审查修复各自的测试）、`live_refdebug.py`（websocket 实测）、`ui_refdebug.py`（headless Chromium + 录屏） |
+| `tests/` | `test_concept.py`（先出图：图进写世界那一轮、出图失败退回文字、EdenLive 用图当第一帧；不联网不用 GPU）、`test_refdebug*.py`（pytest，93 个：基础 + 审查修复各自的测试）、`live_refdebug.py`（websocket 实测）、`ui_refdebug.py`（headless Chromium + 录屏） |
 | `worlds/`, `bench_worlds/`, `runs/` | 生成的世界 / 评测结果 / 录制 |
 | `server.py`, `client.html`, `player.py`, `walk.py`, `gen.py`, `bench.py`, `scenes/` | 第一轮：固定键位的 server、只写场景的 harness 和它的评测、例子场景 |
 
-运行环境：project miniforge3 的 `behavior` env（torch 2.6+cu124、torchvision nvjpeg、websockets 16、openai 2.44），
-不需要装任何新东西。这个 env 属于别的项目，被改了这里可能会坏；到时候建一个专用 env，装
-`torch torchvision websockets openai numpy pillow imageio-ffmpeg` 就够了。OpenAI key 从 `live_world/.env` 读（logic 子进程拿不到）。
+启动脚本的环境选择、OpenAI Key 和单卡设置见[快速开始](../README.zh-CN.md)及 [EdenLive 安装说明](../docs/edenlive.md)。

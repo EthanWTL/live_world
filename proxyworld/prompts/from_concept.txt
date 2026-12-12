@@ -1,0 +1,7 @@
+World: {prompt}
+
+The attached picture shows this world as the player sees it from the start: eyes at 1.6 m, looking level along the
+start yaw, 75 degrees horizontal field of view. Build the SCENE after the picture: the same kind and size of space, the
+things it shows where it shows them (left, right, near, far), in its colors, each as a few primitives. Put start where
+the camera stands, facing where it looks. What the picture cannot show (behind the camera, outside the frame) follows
+the description. The format, the API and the RULES above still hold.

@@ -4,7 +4,7 @@ it came (the page sets the flag from the event loop, without the memory's lock).
 it is judged once writes are on again.  (That a result says 'frozen' only if the memory it used was frozen is in
 test_refdebug_handover.py.)
 
-    cd live_world && /sfs/gpfs/tardis/project/sds-rise/ethan/miniforge3/envs/behavior/bin/python -m pytest proxyworld/tests -q
+    python -m pytest proxyworld/tests -q
 """
 from __future__ import annotations
 

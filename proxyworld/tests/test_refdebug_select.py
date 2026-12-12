@@ -2,7 +2,7 @@
 two -> one merge, the guard (room those free under it is filled again), and what the panel is told (gaps, too small,
 the guard, the total).
 
-    cd live_world && /sfs/gpfs/tardis/project/sds-rise/ethan/miniforge3/envs/behavior/bin/python -m pytest proxyworld/tests -q
+    python -m pytest proxyworld/tests -q
 
 Most tests use crafted exact checks: the target is a real G-buffer of a small room, but which target pixels each
 candidate can give is set by hand (refgeo.warp_batch replaced), so every coverage number is known exactly.

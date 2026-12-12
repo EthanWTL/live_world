@@ -20,13 +20,17 @@ from __future__ import annotations
 
 import os
 import time
+from pathlib import Path
 
-_SCRATCH = f"/scratch/{os.environ.get('USER', 'user')}"
-os.environ.setdefault("EDEN_MODEL_ROOT", f"{_SCRATCH}/models/EdenLive")
+_SCRATCH = Path("/scratch") / os.environ.get("USER", "user")
+_LOCAL = Path(__file__).resolve().parents[1] / "models" / "EdenLive"
+_WEIGHTS = _SCRATCH / "models" / "EdenLive"
+os.environ.setdefault("EDEN_MODEL_ROOT", str(_WEIGHTS if _WEIGHTS.is_dir() and not _LOCAL.exists() else _LOCAL))
 os.environ.setdefault("FLASHDREAMS_SYNC_AND_PROFILE", "1")     # per-stage CUDA timings from finalize()
-# torch.compile / Triton artifacts (GBs, reused across starts) go to scratch, not the small home quota
-os.environ.setdefault("FLASHDREAMS_CACHE_DIR", f"{_SCRATCH}/.cache/flashdreams")
-os.environ.setdefault("TRITON_CACHE_DIR", f"{_SCRATCH}/.cache/triton")
+# Keep compile artifacts on scratch on clusters, or in the user's cache on a workstation.
+_CACHE = _SCRATCH / ".cache" if os.access(_SCRATCH, os.W_OK) else Path(os.getenv("XDG_CACHE_HOME", Path.home() / ".cache"))
+os.environ.setdefault("FLASHDREAMS_CACHE_DIR", str(_CACHE / "flashdreams"))
+os.environ.setdefault("TRITON_CACHE_DIR", str(_CACHE / "triton"))
 
 import numpy as np
 import torch
@@ -184,7 +188,6 @@ class EdenCore:
 def _bench(a):
     import json
     import imageio.v3 as iio
-    from pathlib import Path
 
     sample, out = Path(a.sample), Path(a.out)
     out.mkdir(parents=True, exist_ok=True)

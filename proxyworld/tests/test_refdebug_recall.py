@@ -1,7 +1,7 @@
 """Recall of a query (which frames get the exact check) and the GPU cache the two workers share (its streams and its
 least-recently-used slots).
 
-    cd live_world && /sfs/gpfs/tardis/project/sds-rise/ethan/miniforge3/envs/behavior/bin/python -m pytest proxyworld/tests -q
+    python -m pytest proxyworld/tests -q
 """
 from __future__ import annotations
 

@@ -2,7 +2,7 @@
 the scene right now keep their pool coverage, the panel's counters are always fresh, the main loop never waits for
 the memory, clear() fences off captures in flight, and one judge / one prune holds the memory's lock only briefly.
 
-    cd live_world && /sfs/gpfs/tardis/project/sds-rise/ethan/miniforge3/envs/behavior/bin/python -m pytest proxyworld/tests -q
+    python -m pytest proxyworld/tests -q
 """
 from __future__ import annotations
 

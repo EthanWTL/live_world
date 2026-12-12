@@ -1,10 +1,9 @@
 """Behaviour tests of the reference memory behind Reference Debug (proxy-only: everything here is computed).
 
-    cd live_world && /sfs/gpfs/tardis/project/sds-rise/ethan/miniforge3/envs/behavior/bin/python -m pytest proxyworld/tests -q
+    python -m pytest proxyworld/tests -q
 
-Each test names the item of notes/live_world_reference_debug_agent_prompt.md section 10 it covers.  The scenes are
-small controlled rooms (walls / floor / boxes) whose answers are known; the live part (10.7, the panel in the running
-app) is proxyworld/tests/live_refdebug.py.
+The scenes are small controlled rooms (walls / floor / boxes) whose answers are known.
+See proxyworld/tests/live_refdebug.py for the panel in the running app.
 """
 from __future__ import annotations
 

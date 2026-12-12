@@ -3,7 +3,7 @@ that version may come back (refgeo.Ledger's valued cells: the versions alive now
 recently, and the one alive longest in all), so a part whose colour keeps changing neither fills the pool nor locks it
 ('full'), while a colour that toggles, or one that lasts (a TV's 'off' while it pulses), keeps its picture.
 
-    cd live_world && /sfs/gpfs/tardis/project/sds-rise/ethan/miniforge3/envs/behavior/bin/python -m pytest proxyworld/tests -q
+    python -m pytest proxyworld/tests -q
 """
 from __future__ import annotations
 

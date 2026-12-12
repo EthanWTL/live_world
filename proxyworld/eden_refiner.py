@@ -1,11 +1,13 @@
 """App side of the EdenLive refiner (runs inside proxyworld.app; the model itself is proxyworld.eden_worker).
 
-  --refiner eden            spawn the worker on GPU 1 (EDEN_GPU to change) and connect to it
+  --refiner eden            spawn the worker on the app's own GPU (EDEN_GPU=<physical index> for another) and
+                            connect to it
   --refiner eden@SOCK       connect to a worker that is already running
 
 Frame rhythm (24 fps; one app tick = one video frame v):
   * a rollout starts when a world goes live: the LLM writes the look from the current frame (look.py), the worker
-    makes the FLUX cover and resets the model; the world is paused meanwhile
+    makes the FLUX cover and resets the model; the world is paused meanwhile. A world that has a concept picture
+    (concept.py) and starts at its start pose gets that picture as the cover instead (no FLUX)
   * every tick the logic runs and the proxy is rendered; frames with v % 4 == 0 condition the model (one per latent
     frame: v = 0,4,8 | 12,16,20 | ...)
   * when a chunk's last conditioning frame is rendered (v = 8, 20, 32, ...) its 3 frames go to the worker; it returns
@@ -30,14 +32,14 @@ import os
 import statistics
 import struct
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 from .refiner import Refiner
 
 HERE = Path(__file__).resolve().parent
-EDEN_PY = "/sfs/gpfs/tardis/project/sds-rise/ethan/miniforge3/envs/edenlive/bin/python"
-W, H, FPS = 1280, 704, 24
+FPS = 24
 MAX_OUT = 2          # chunks the model has not finished before the world waits whole ticks
 SPAN = 11            # ticks from a chunk's first frame to its last conditioning frame
 MARGIN_MS = 40       # transfer + app loop, on top of the worker's frames_ms
@@ -55,6 +57,14 @@ def pack(hdr: dict, data: bytes = b"") -> bytes:
     return struct.pack("<I", len(h)) + h + struct.pack("<I", len(data)) + data
 
 
+
+def _app_gpu(device) -> str:
+    """The physical GPU the app renders on (--device cuda:N, of CUDA_VISIBLE_DEVICES if set): the worker shares it."""
+    i = int(device.split(":")[1]) if device and device.startswith("cuda:") else 0
+    vis = [v.strip() for v in os.environ.get("CUDA_VISIBLE_DEVICES", "").split(",") if v.strip()]
+    return vis[i] if i < len(vis) else str(i)
+
+
 class EdenRefiner(Refiner):
     name = "eden"
 
@@ -63,7 +73,7 @@ class EdenRefiner(Refiner):
         user = os.environ.get("USER", "user")
         self.spawn = "@" not in spec
         self.sock = spec.split("@", 1)[1] if not self.spawn else f"/tmp/proxyworld-{user}/eden-{app.a.port}.sock"
-        self.gpu = os.environ.get("EDEN_GPU", "1")
+        self.gpu = os.environ.get("EDEN_GPU") or _app_gpu(app.a.device)
         self.proc = None
         self.writer = None
         self.state, self.detail = "starting", ""
@@ -105,15 +115,25 @@ class EdenRefiner(Refiner):
         if self.spawn:
             env = {k: v for k, v in os.environ.items() if not any(s in k.upper() for s in ("KEY", "TOKEN", "SECRET"))}
             env["CUDA_VISIBLE_DEVICES"] = self.gpu
-            log = open(Path(self.app.a.runs) / "eden_worker.log", "a")
-            self.proc = subprocess.Popen([EDEN_PY, "-m", "proxyworld.eden_worker", "--sock", self.sock,
-                                          "--parent", str(os.getpid())], cwd=str(HERE.parent), env=env,
-                                         stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
-            self._set("loading", f"loading the video model on GPU {self.gpu} (log: runs/eden_worker.log)")
+            log_path = Path(self.app.a.runs) / "eden_worker.log"
+            cmd = [os.environ.get("EDEN_PY") or sys.executable, "-m", "proxyworld.eden_worker",
+                   "--sock", self.sock, "--parent", str(os.getpid()),
+                   "--proxy-size", str(self.app.W), str(self.app.H)]
+            if self.app.a.no_flux:
+                cmd.append("--no-flux")
+            try:
+                log_path.parent.mkdir(parents=True, exist_ok=True)
+                with log_path.open("a") as log:
+                    self.proc = subprocess.Popen(cmd, cwd=str(HERE.parent), env=env, stdout=log,
+                                                 stderr=subprocess.STDOUT, start_new_session=True)
+            except OSError as e:
+                self._set("error", f"cannot start EdenLive: {e}. Check EDEN_PY and --runs.")
+                return
+            self._set("loading", f"loading the video model on GPU {self.gpu} (log: {log_path})")
         t0 = time.time()
         while True:
             if self.proc and self.proc.poll() is not None:
-                self._set("error", f"the worker exited ({self.proc.returncode}); see runs/eden_worker.log")
+                self._set("error", f"the worker exited ({self.proc.returncode}). See {log_path}")
                 return
             try:
                 reader, self.writer = await asyncio.open_unix_connection(self.sock, limit=2 ** 26)
@@ -218,7 +238,7 @@ class EdenRefiner(Refiner):
             self.want = False
             self.rid += 1
             self._new_rollout()
-            self._set("look", "the LLM writes the look from the first frame")
+            self._set("look", "preparing the video prompt from the first frame")
             asyncio.create_task(self._prepare(self.rid))
         if self.state in ("look", "cover") or (self.state == "running" and not self.app.clients):
             if self.state == "running":
@@ -267,11 +287,18 @@ class EdenRefiner(Refiner):
         try:
             rgb = app.frame_rgb()                           # exactly what the next pushed frame (v=0) shows
             jpg = app.jpeg(rgb)
-            key = hashlib.sha1(rgb.tobytes()).hexdigest()
-            look = self.looks.get(key)
+            cover = app.concept_cover()                     # the concept picture as frame 0, or None: FLUX c2f
+            cover_jpg = app.jpeg(cover) if cover is not None else None
+            key = hashlib.sha1(rgb.tobytes() + (cover.tobytes() if cover is not None else b"")).hexdigest()
+            # A packaged world can supply both inputs for offline playback. An edit or a
+            # different starting view requires a new look for the updated scene.
+            saved = app.dir / "video_prompt.txt" if app.dir and cover is not None and not app.edits else None
+            prompt = saved.read_text().strip() if saved and saved.is_file() else ""
+            look = ({"video_prompt": prompt, "caption": "", "model": "video_prompt.txt", "t": 0}
+                    if prompt else self.looks.get(key))
             if look is None:
                 look = await write_look(app.openai(), app.a.look_model or app.a.model, app.a.fallback, jpg,
-                                        app.prompt, app.scene_text, effort=app.a.effort)
+                                        app.prompt, app.scene_text, effort=app.a.effort, concept_jpeg=cover_jpg)
                 app.add_cost(look["cost_usd"])
                 self.looks[key] = look
                 if app.dir:
@@ -279,17 +306,21 @@ class EdenRefiner(Refiner):
             if rid != self.rid:
                 return
             self.look = look
-            self._set("cover", f"first frame (FLUX c2f) · look by {look['model']} in {look['t']} s")
+            src = "the concept picture" if cover is not None else (
+                "FLUX c2f" if self.worker.get("flux", True) else "the proxy")
+            self._set("cover", f"first frame ({src}) · look by {look['model']} in {look['t']} s")
             self.ready_fut = asyncio.get_running_loop().create_future()
+            first = cover if cover is not None else rgb
             self._send({"t": "start", "rid": rid, "prompt": look["video_prompt"], "caption": look["caption"],
-                        "seed": 12345, "h": H, "w": W}, rgb.tobytes())
+                        "seed": 12345, "h": first.shape[0], "w": first.shape[1], "given": cover is not None},
+                       first.tobytes())
             ready = await asyncio.wait_for(self.ready_fut, 300)
             if rid != self.rid:
                 return
             self.vtick[0] = app.idx - 1                     # frame 0 = the tick before the first pushed one
             self.cond = [rgb]
             self.v = 1
-            self._set("running", f"cover {ready['cover_s']} s{' (cached)' if ready.get('cached') else ''} · "
+            self._set("running", f"cover: {src}, {ready['cover_s']} s{' (cached)' if ready.get('cached') else ''} · "
                                  f"reset {ready['start_s']} s")
         except Exception as e:
             if rid == self.rid:
@@ -304,7 +335,8 @@ class EdenRefiner(Refiner):
             self.cond.append(self.app.renderer.colorize(proxy, "rgb").cpu().numpy())
         if v == last_of(self.sent):
             data = b"".join(f.tobytes() for f in self.cond)
-            self._send({"t": "chunk", "rid": self.rid, "k": self.sent, "n": len(self.cond), "h": H, "w": W}, data)
+            h, w = self.cond[0].shape[:2]
+            self._send({"t": "chunk", "rid": self.rid, "k": self.sent, "n": len(self.cond), "h": h, "w": w}, data)
             self.t_sent[self.sent] = time.perf_counter()
             self.sent += 1
             self.cond = []

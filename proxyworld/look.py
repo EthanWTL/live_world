@@ -75,13 +75,22 @@ def parse(text: str) -> dict:
 
 
 async def write_look(client, model: str, fallback: str | None, frame_jpeg: bytes, prompt: str, scene: str,
-                     effort: str = "none") -> dict:
-    """-> {caption, video_prompt, scene, style, model, cost_usd, t}"""
+                     effort: str = "none", concept_jpeg: bytes | None = None) -> dict:
+    """-> {caption, video_prompt, scene, style, model, cost_usd, t}
+    concept_jpeg: the picture the video starts from (the world's concept picture, concept.py): STYLE and VIDEO
+    describe the place as it looks there."""
     import openai
     img = "data:image/jpeg;base64," + base64.b64encode(frame_jpeg).decode()
     content = [{"type": "input_text", "text": f"World description: {prompt}\n\nScene file:\n{scene[:6000]}\n\n"
                                              "The attached image is the exact first frame."},
                {"type": "input_image", "image_url": img, "detail": "high"}]
+    if concept_jpeg is not None:
+        content += [{"type": "input_text", "text": "This second image is the photo the video starts from (its real "
+                                                   "first frame, made from the same view): write STYLE and VIDEO for "
+                                                   "the place as it looks in this photo: its materials, colors and "
+                                                   "lighting."},
+                    {"type": "input_image", "detail": "high",
+                     "image_url": "data:image/jpeg;base64," + base64.b64encode(concept_jpeg).decode()}]
     models = [model] + ([fallback] if fallback and fallback != model else [])
     last = None
     for m in models:

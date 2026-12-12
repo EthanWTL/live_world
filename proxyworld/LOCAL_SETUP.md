@@ -1,7 +1,7 @@
 # 在自己的电脑上跑 proxyworld（单卡 3090 Ti，纯 proxy，带 Reference Debug）
 
 这份文档覆盖：proxy 世界（渲染 + 世界逻辑）、Reference Debug 面板（历史参考帧的记忆、选图、warp），全部在一张卡上跑。
-不覆盖：Eden / refiner（`run.sh eden`、`--refiner eden`），它们的路径写死在集群上，也需要 5B 模型权重，本地不用。
+如需写实视频，请另看 [EdenLive 5B 安装说明](../docs/edenlive.md)。
 LLM 只在"用文字生成 / 修改世界"时需要（第 7 节）；打开保存好的世界不调用 LLM。
 
 所有命令都在仓库根目录 `live_world/` 下运行。
@@ -9,9 +9,9 @@ LLM 只在"用文字生成 / 修改世界"时需要（第 7 节）；打开保�
 ## 0. 需要什么
 
 - NVIDIA 驱动支持 CUDA 12.4：Linux ≥ 550.54，Windows ≥ 551.61。torch 的 wheel 自带 CUDA runtime，不用另装 CUDA toolkit。
-- Linux，或 Windows + WSL2（推荐：`run.sh` 是 bash）。原生 Windows 可以直接 `python -m proxyworld.app ...`，没测过。
+- 使用 Linux 或 Windows 上的 WSL2，运行时需要 Bash 和 Python 的 Unix 进程接口。
 - Python 3.10（集群上用的版本），一个浏览器。
-- 显存约 3 GB；没有模型要加载。
+- 显存占用随场景和分辨率变化。纯 proxy 不加载视频模型。
 
 ## 1. 代码
 
@@ -22,14 +22,13 @@ cd live_world
 
 ## 2. Python 环境
 
-版本和集群上的 `behavior` 环境一致（torch 2.6.0+cu124、torchvision 0.21.0、numpy 1.26.4、websockets 16.0、openai 2.44.0）：
+下面使用单独的 Conda 环境（torch 2.6.0+cu124、torchvision 0.21.0、numpy 1.26.4、websockets 16.0、openai 2.44.0）：
 
 ```bash
 conda create -n proxyworld python=3.10 -y
 conda activate proxyworld
-pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cu124
-pip install numpy==1.26.4 websockets==16.0 pytest
-pip install openai==2.44.0                 # 只有第 7 节（LLM 生成 / 修改世界）要
+python -m pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cu124
+python -m pip install -r requirements.txt pytest
 ```
 
 torchvision 尽量就用 0.21：面板和推流的 JPEG 用它的 CUDA 编码器，`refdebug._jpegs` 是按 0.21 的行为写的（它在自己的 stream 上读图、
@@ -48,16 +47,14 @@ x = torch.zeros(3, 64, 64, dtype=torch.uint8, device='cuda'); print(encode_jpeg(
 python -m pytest proxyworld/tests -q
 ```
 
-- 93 个（pytest 的计数），H200 上约 15 s，3090 Ti 估计一分钟以内。应该全部通过、没有 skip（有 5 个只在有 CUDA 时跑）。
-- 集群上最后一次完整跑是在没有空卡时只用 CPU 跑的：93 个里跑到第 79 个就停了，除 2 个只能在 CUDA 上跑的预热测试外全部通过，后面 14 个没跑到。
-  这几轮新加的 6 个测试单独在 CPU 上跑过，全部通过。所以在 3090 Ti 上的这一遍才是最终确认，有失败就从这里看。
+无 GPU 时，pytest 会自动跳过需要 CUDA 的测试。
 
 ## 4. 起 app（纯 proxy + Reference Debug）
 
 ```bash
-export PROXYWORLD_PY=$(which python)      # run.sh 默认用集群上的 python，本地要改成这个环境的
-proxyworld/run.sh app --world proxyworld/worlds/20261209-204726-a-small-bakery-where-you-can-tak --reference-debug
-# 不用 run.sh 也一样：python -m proxyworld.app --world proxyworld/worlds/... --reference-debug
+export PROXYWORLD_PY="$(command -v python)"    # 指定激活的 Conda 环境
+proxyworld/run.sh demo --reference-debug
+# 或 python -m proxyworld.app --world examples/bakery --res 640x352 --reference-debug
 ```
 
 - 启动后打印 `[proxyworld app] open http://127.0.0.1:8770/?token=...`，在本机浏览器打开这个地址（只监听 127.0.0.1，带随机 token）。
@@ -88,7 +85,7 @@ proxyworld/run.sh app --world proxyworld/worlds/20261209-204726-a-small-bakery-w
 
 ```bash
 # 终端 1：固定端口和 token，给测试脚本连
-proxyworld/run.sh app --world proxyworld/worlds/20261209-204726-a-small-bakery-where-you-can-tak \
+proxyworld/run.sh demo \
     --reference-debug --port 8793 --token reftest1
 # 终端 2
 python proxyworld/tests/live_refdebug.py 8793 reftest1 /tmp/refdbg_quick --quick   # 约 20 s：探索 / 回头 / 静止
@@ -111,8 +108,8 @@ python proxyworld/tests/live_refdebug.py 8793 reftest1 /tmp/refdbg_noref --noref
 
 ## 7. 用 LLM 生成 / 修改世界（可选）
 
-- 在仓库根目录建 `.env`，写一行 `OPENAI_API_KEY=...`。**不要提交 `.env`**（仓库是公开的；`.gitignore` 已经忽略它）。
-- `proxyworld/run.sh app`（不加 `--world`）：网页里输入一句话，模型写场景 + 世界逻辑。默认模型 `gpt-6.2-sol`、effort `low`（`--model`、`--effort` 可改）。
+- 在仓库根目录建 `.env`，写一行 `OPENAI_API_KEY=...`。`.gitignore` 已忽略 `.env`。请保管好自己的 Key。
+- `proxyworld/run.sh app`（不加 `--world`）：网页里输入一句话，模型写场景 + 世界逻辑。默认先由 `gpt-6.3-astra` 画图，场景模型为 `gpt-6.2-sol`、effort `low`（`--model`、`--effort` 可改）。
 - 玩的时候按 `/` 在输入框里写改动（"behind this wall is a storeroom…"），点 Change。
 - 生成的世界存到 `proxyworld/worlds/<时间>-<描述>/`，之后可以用 `--world` 直接打开（不再调用 LLM）。
 
@@ -130,16 +127,15 @@ python proxyworld/tests/ui_refdebug.py 'http://127.0.0.1:8793/?token=reftest1' /
 
 ## 9. 常见问题
 
-- `run.sh` 找不到 python：没设 `PROXYWORLD_PY`（第 4 节）。
+- `run.sh` 找不到 python：检查激活的环境，或显式设置 `PROXYWORLD_PY`（第 4 节）。
 - 页面显示 connected 但画面不动：看起 app 的终端有没有报错；世界逻辑出错时 app 会自动尝试修复（`--live-repairs`，要 LLM）。
 - 面板里 query 用时很长、"shown X s ago" 变红：卡被别的程序占着，或者负载太高，用第 6 节的参数调低。
 - `save snapshot` 存到 `proxyworld/runs/<世界>/refdebug/<时间>-q<号>/`（`runs/` 不进 git）。
 
-## 10. 代码地图（给自己或本地的 Claude 看）
+## 10. 代码地图
 
 | 文件 | 内容 |
 |---|---|
-| `notes/live_world_reference_debug_agent_prompt.md` | Reference Debug 的需求说明（spec） |
 | `proxyworld/README.md` | 整体说明；Reference Debug 一节有怎么算的、实测、已知限制 |
 | `proxyworld/app.py` / `app.html` | websocket 服务 + 主循环 / 网页和面板 |
 | `proxyworld/render.py` | proxy 渲染器（torch，GPU 上跑；CPU 上能跑但一帧要 1 s 以上） |

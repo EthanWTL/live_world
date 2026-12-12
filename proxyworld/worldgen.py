@@ -3,6 +3,9 @@
   python -m proxyworld.worldgen "a cozy bedroom with a sleeping cat" [-o DIR] [--model gpt-6.2-sol]
 
 The app (app.py) calls the same make_world() when someone types a prompt.  Harness:
+  - picture first (concept.py, on in the app and this CLI): an image model (gpt-6.3-astra + its image tool) draws the
+    world as seen from the start; the world call gets the picture with the prompt (prompts/from_concept.txt) and builds
+    the scene after it. No picture (error, refusal, --concept-model none): the world is written from the text alone;
   - one streamed call writes both parts, SCENE first: the scene appears in the viewer while the logic is being written;
   - a fixed system prompt (prompts/world.txt; with example=True also the tested example world in
     prompts/example_study/, off by default so the model writes every world from the prompt alone), so it is cached;
@@ -11,17 +14,20 @@ The app (app.py) calls the same make_world() when someone types a prompt.  Harne
     names); on an error the model gets the error and its own output back and returns a fixed LOGIC (up to `repairs`);
   - guards: a restarted scene is ignored, an over-long logic stops the stream (no more tokens billed), a refusal
     (gpt-6-luna flags harmless prompts at random) goes to the fallback model.
-Writes DIR/: prompt.txt scene.dsl logic.py gen.json raw.txt (+ repair_N.txt)
+Writes DIR/: prompt.txt scene.dsl logic.py gen.json raw.txt (+ concept.png concept.json, repair_N.txt)
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import json
+import os
 import re
 import time
 from pathlib import Path
 
+from . import concept as concepts
 from .gen import NO_REASONING_PARAM, PRICES, load_env
 from .runtime import dry_run
 
@@ -121,6 +127,9 @@ class Callbacks:
     def restart(self):
         """The output so far is void (the fallback model starts over)."""
 
+    def concept(self, jpeg: bytes, info: dict):
+        """The concept picture is ready (JPEG at the refiner's frame size; info = concept.json)."""
+
 
 class _Stop(Exception):
     pass
@@ -128,8 +137,13 @@ class _Stop(Exception):
 
 class WorldGen:
     def __init__(self, model=DEFAULT_MODEL, effort=DEFAULT_EFFORT, fallback=DEFAULT_FALLBACK, max_tokens=8000,
-                 max_scene_lines=90, max_logic_lines=300, client=None, example=False):
-        load_env(HERE.parent / ".env")
+                 max_scene_lines=90, max_logic_lines=300, client=None, example=False, concept_model=None,
+                 concept_quality=concepts.DEFAULT_QUALITY, concept_image_model=None):
+        if client is None:
+            load_env(HERE.parent / ".env")
+            if not os.environ.get("OPENAI_API_KEY", "").strip():
+                raise RuntimeError("Set OPENAI_API_KEY in the repository's .env file or in your shell. "
+                                   "To explore the bakery without a key, run ./proxyworld/run.sh demo.")
         import openai
         self.openai = openai
         self.client = client or openai.AsyncOpenAI()
@@ -138,6 +152,9 @@ class WorldGen:
         self.system = system_prompt(example)
         self.effort_for: dict[str, str] = {}    # models that refused --effort: the lowest value they accept
         self.calls: list[dict] = []
+        # picture first (concept.py): None = the world is written from the text alone
+        self.concept_model = concept_model if concept_model and concept_model != "none" else None
+        self.concept_quality, self.concept_image_model = concept_quality, concept_image_model
 
     @property
     def cost(self):
@@ -206,8 +223,19 @@ class WorldGen:
         self.calls.append(st)
         return text, st
 
+    # ------------------------------------------------------------------ the picture
+    async def concept(self, prompt: str) -> dict:
+        """The concept picture (concept.draw); its cost is counted with the world's calls."""
+        c = await concepts.draw(self.client, prompt, self.concept_model, self.concept_quality, self.concept_image_model)
+        self.calls.append({"what": "concept", "model": c["model"], "image_model": c["image_model"],
+                           "quality": c["quality"], "size": c["size"], "t_total": c["t"], "cost_usd": c["cost_usd"],
+                           "input_tokens": c["input_tokens"], "output_tokens": c["output_tokens"],
+                           "image_tokens_estimated": c["image_tokens_estimated"]})
+        return c
+
     # ------------------------------------------------------------------ the world
-    async def generate(self, prompt: str, cb: Callbacks | None = None) -> dict:
+    async def generate(self, prompt: str, cb: Callbacks | None = None, image: bytes | None = None) -> dict:
+        """image = the concept picture (JPEG): the scene is built after it."""
         cb = cb or Callbacks()
         st = {}
 
@@ -263,7 +291,14 @@ class WorldGen:
         reset()
         t0 = time.time()
         cb.phase("writing", "scene")
-        text, stats = await self._call(f"World: {prompt}", on_line, "world", _CB())
+        if image is None:
+            inp = f"World: {prompt}"
+        else:
+            text = (PROMPTS / "from_concept.txt").read_text().replace("{prompt}", prompt.strip())
+            url = "data:image/jpeg;base64," + base64.b64encode(image).decode()
+            inp = [{"role": "user", "content": [{"type": "input_text", "text": text},
+                                                {"type": "input_image", "image_url": url, "detail": "high"}]}]
+        text, stats = await self._call(inp, on_line, "world", _CB())
         stats["t_scene"] = st["t_scene"]
         stats["scene_lines"], stats["logic_lines"] = len(st["scene"]), len(st["logic"])
         if st["dup"]:
@@ -388,7 +423,23 @@ async def make_world(prompt: str, out_dir: Path, gen: WorldGen, cb: Callbacks | 
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "prompt.txt").write_text(prompt.strip() + "\n")
     t0 = time.time()
-    res = await gen.generate(prompt, cb)
+    image, concept_err = None, None
+    if gen.concept_model:
+        cb.phase("imagining", f"{gen.concept_model} draws the world")
+        try:
+            c = await gen.concept(prompt)
+            (out_dir / "concept.png").write_bytes(c["png"])
+            info = {k: v for k, v in c.items() if k != "png"}
+            (out_dir / "concept.json").write_text(json.dumps(info, indent=1, ensure_ascii=False))
+            image = concepts.to_jpeg(c["png"], concepts.SIZE)
+            cb.concept(image, info)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:                 # no picture: write the world from the text alone
+            concept_err = f"{type(e).__name__}: {str(e)[:300]}"
+            print(f"[worldgen] no concept picture ({concept_err}); writing the world from the text", flush=True)
+    t_concept = time.time() - t0
+    res = await gen.generate(prompt, cb, image=image)
     scene, code = res["scene"], res["code"]
     (out_dir / "raw.txt").write_text(res["raw"])
     (out_dir / "scene.dsl").write_text(scene)
@@ -400,7 +451,8 @@ async def make_world(prompt: str, out_dir: Path, gen: WorldGen, cb: Callbacks | 
         ok, code, tests = await test_and_repair(gen, prompt, scene, code, out_dir, cb, repairs,
                                                 log_path=out_dir / "logic.log")
         err = None if ok else tests[-1]["error"]
-    stats = {"prompt": prompt, "ok": ok, "error": err, "t_generate": round(t_gen, 2),
+    stats = {"prompt": prompt, "ok": ok, "error": err, "concept": image is not None, "concept_error": concept_err,
+             "t_concept": round(t_concept, 2), "t_generate": round(t_gen - t_concept, 2),
              "t_total": round(time.time() - t0, 2), "repairs": max(0, len(tests) - 1), "cost_usd": gen.cost,
              "calls": gen.calls, "tests": tests}
     (out_dir / "gen.json").write_text(json.dumps(stats, indent=1))
@@ -417,6 +469,10 @@ def main():
     ap.add_argument("--repairs", type=int, default=2)
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--example", action="store_true", help="show the model the example world (prompts/example_study)")
+    ap.add_argument("--concept-model", default=concepts.DEFAULT_CONCEPT_MODEL,
+                    help="draws the world first (picture -> scene); none = from the text alone")
+    ap.add_argument("--concept-quality", default=concepts.DEFAULT_QUALITY, help="low | medium | high")
+    ap.add_argument("--concept-image-model", default=None, help="image model of the tool (default: the API's)")
     a = ap.parse_args()
 
     class Print(Callbacks):
@@ -430,10 +486,12 @@ def main():
             a.quiet or print("  | " + line, flush=True)
 
     out = Path(a.out) if a.out else new_world_dir(a.prompt)
-    gen = WorldGen(a.model, a.effort, a.fallback, example=a.example)
+    gen = WorldGen(a.model, a.effort, a.fallback, example=a.example, concept_model=a.concept_model,
+                   concept_quality=a.concept_quality, concept_image_model=a.concept_image_model)
     r = asyncio.run(make_world(a.prompt, out, gen, Print(), a.repairs))
     s = r["stats"]
-    print(json.dumps({k: s[k] for k in ("ok", "error", "t_generate", "t_total", "repairs", "cost_usd")}, indent=1))
+    print(json.dumps({k: s[k] for k in ("ok", "error", "concept", "concept_error", "t_concept", "t_generate",
+                                        "t_total", "repairs", "cost_usd")}, indent=1))
     print(f"-> {out}")
 
 

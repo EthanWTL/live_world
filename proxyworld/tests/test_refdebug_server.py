@@ -7,7 +7,7 @@ the saved snapshot, a reset publishes the empty memory's statistics, the empty s
 and the main loop are right while the main loop's stream is busy and the main loop waits at most for the worker
 picture in progress, and the warm-up runs every branch of the selection and counts nothing.
 
-    cd live_world && /sfs/gpfs/tardis/project/sds-rise/ethan/miniforge3/envs/behavior/bin/python -m pytest proxyworld/tests -q
+    python -m pytest proxyworld/tests -q
 
 A RefDebug is built on a small stand-in for the app; its worker threads are stopped after their warm-up and the tests
 drive it themselves: the test's own thread stands for the event loop, other threads for the workers.

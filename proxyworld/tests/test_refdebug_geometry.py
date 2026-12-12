@@ -1,7 +1,7 @@
 """Geometry of the reference memory: open-area ground in the ledger, pose-dependent exclusion rules, and the warp on
 thin round parts (whose whole side is one surface id).
 
-    cd live_world && /sfs/gpfs/tardis/project/sds-rise/ethan/miniforge3/envs/behavior/bin/python -m pytest proxyworld/tests -q
+    python -m pytest proxyworld/tests -q
 """
 from __future__ import annotations
 
@@ -170,7 +170,7 @@ ROOM = """room 6 6 3
 box crate.a 2 0 2 1 1 1 #808080
 """
 ANNEX = "annex a 6.2 0 4 6\n"                                  # east of the room: they share the wall at x 6..6.2
-FARMER = Path(__file__).resolve().parents[1] / "worlds" / "20261210-020352-a-farmer-cabin-room-and-i-stand" / "edits"
+CABIN = Path(__file__).resolve().parent / "fixtures" / "cabin"
 
 
 def _shell_cells(led, w):
@@ -222,11 +222,10 @@ def test_shell_rules_follow_a_live_edit_that_adds_or_removes_a_room(annex):
     assert led.version == v and pv.at == tuple(map(tuple, b.rooms + [(40.0, 40.0, 44.0, 44.0)]))
 
 
-@pytest.mark.skipif(not (FARMER / "01").exists(), reason="the farmer-cabin world's edit is not in the repo")
 @pytest.mark.parametrize("back", [False, True], ids=["edit", "edit undone"])
 def test_shell_rules_follow_a_real_live_edit(back):
     """The farmer-cabin world's edit 01 ('i want to go outside') added a yard south of the room, with a door."""
-    texts = [(FARMER / "01" / f).read_text() for f in ("scene_before.dsl", "scene.dsl")]
+    texts = [(CABIN / f).read_text() for f in ("scene_before.dsl", "scene.dsl")]
     a, b, fresh = _live_edit(*(texts[::-1] if back else texts))
     assert _shell_cells(a.led, b) == _shell_cells(fresh, b)
     assert _stats(a.led) == _stats(fresh)

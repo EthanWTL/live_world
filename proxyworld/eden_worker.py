@@ -6,7 +6,8 @@ Started by `python -m proxyworld.app --refiner eden` (or by hand, then `--refine
 Protocol (Unix socket, private to the user): every message is
   [u32 len][JSON header][u32 len][binary payload]
 app -> worker
-  start  {rid, prompt, caption, seed, h, w}  + coarse proxy frame, raw RGB  -> FLUX c2f cover + new rollout
+  start  {rid, prompt, caption, seed, h, w, given}  + coarse proxy frame, raw RGB  -> FLUX c2f cover + new rollout
+                                             (given: the payload is the cover itself, e.g. the concept picture)
   chunk  {rid, k, n, h, w}                   + n proxy frames, raw RGB      -> 9 / 12 frames
   prompt {rid, text}                                                        -> new prompt, history kept
   stop   {rid}
@@ -94,19 +95,21 @@ class Worker:
         self.loop: asyncio.AbstractEventLoop | None = None
         self.steady: dict = {}
         self.fin_ms = 100.0                                    # last KV-cache update time: predicts free_at
-        self.warm_s = self.warmup(a.warm_chunks)
+        self.warm_s = self.warmup(a.warm_chunks, a.proxy_size)
         self.mem = round(torch.cuda.memory_reserved() / 2**30, 1)
         quiet_gc()
         print(f"[eden-worker] ready: load {self.load_s} s, warm-up {self.warm_s} s, {self.gpu}, "
               f"{self.mem} GiB reserved", flush=True)
 
-    def warmup(self, chunks: int) -> float:
+    def warmup(self, chunks: int, proxy_size: tuple[int, int]) -> float:
         """Run every shape once (torch.compile, cuDNN autotune) so the first real chunk is fast.
         Rollout 0 compiles, rollout 1 measures the steady pace, rollout 2 rehearses a real world start (full FLUX cover,
         new long prompt): without it the first real rollout stalls once for 0.1-0.26 s around chunks 3-4."""
         t = time.perf_counter()
         from .eden_core import H, W, cond_frames
         gray = np.full((H, W, 3), 128, np.uint8)
+        # DINO compiles for its input shape. Use the app's proxy resolution even when the cover is full size.
+        w, h = proxy_size
         rng = np.random.default_rng(0)
         if self.core.flux is not None:
             self.core.make_cover(gray, "A forward-facing camera looks into an empty room.", steps=4)
@@ -117,7 +120,7 @@ class Worker:
             self.core.start(prompts[rep], gray)
             rows_rep = []
             for k in range(chunks if rep < 2 else 8):
-                frames = rng.integers(0, 255, (len(cond_frames(k)), H, W, 3), dtype=np.uint8)
+                frames = rng.integers(0, 255, (len(cond_frames(k)), h, w, 3), dtype=np.uint8)
                 _, tm = self.core.step(self.core.pinned(frames))
                 rows_rep.append(tm)
                 print(f"[eden-worker] warm-up {rep}.{k}: frames {tm['frames_ms']} ms, chunk {tm['wall_ms']} ms",
@@ -159,7 +162,9 @@ class Worker:
         key = hashlib.sha1(data + caption.encode() + str(seed).encode()).hexdigest()
         t = time.perf_counter()
         cached = key in self.covers
-        if cached:
+        if hdr.get("given"):
+            cover, cached = self.core.fit(coarse), False      # the app sent the first frame itself: no FLUX
+        elif cached:
             cover = self.covers[key]
         elif caption and self.core.flux is not None:
             cover, _ = self.core.make_cover(coarse, caption, seed=seed)
@@ -217,7 +222,8 @@ class Worker:
                     writer.write(await out.get())
                     await writer.drain()
             pump_task = asyncio.create_task(pump())
-            out.put_nowait(pack({"t": "hello", "state": "ready", "load_s": self.load_s, "warm_s": self.warm_s,
+            out.put_nowait(pack({"t": "hello", "state": "ready", "flux": self.core.flux is not None,
+                                 "load_s": self.load_s, "warm_s": self.warm_s,
                                  "gpu": self.gpu, "mem_gib": self.mem, "steady": self.steady}))
             print("[eden-worker] app connected", flush=True)
             try:
@@ -264,6 +270,8 @@ def main():
     ap.add_argument("--sock", required=True)
     ap.add_argument("--parent", type=int, default=None, help="exit when this process exits")
     ap.add_argument("--jpeg", type=int, default=88)
+    ap.add_argument("--proxy-size", type=int, nargs=2, default=(1280, 704), metavar=("WIDTH", "HEIGHT"),
+                    help="conditioning frame size for warm-up")
     ap.add_argument("--warm-chunks", type=int, default=10, help="chunks per warm-up rollout (>= 7 for steady timings)")
     ap.add_argument("--no-flux", action="store_true", help="skip the FLUX first frame (the proxy frame is the cover)")
     a = ap.parse_args()
