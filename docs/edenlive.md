@@ -54,5 +54,13 @@ The unrefined bakery streamed at 30 fps over a local WebSocket at 640×352. For 
 | Pond | 130 | 608 ms | 13.0 | 91.7 s |
 
 1. Worker wall time from chunk 6 onward, including the video history update. The first chunk has 9 frames.
-2. Measured at the app's stream output over 192 delivered frames per world, including playback stalls, before network and browser overhead. The model targets 24 fps. The reel aligns the two views and presents the captured walk frames at 15 fps for even pacing.
-3. Saved generation logs include the Astra call, scene and logic generation, testing and any repairs. The farm's later pond edit took 54.8 s. The app remains interactive while preparing edits. The reel replays these changes at higher speed.
+2. Measured at the app's stream output over 192 delivered frames per world, including playback stalls, before network and browser overhead. The model targets 24 fps.
+3. Saved generation logs include the Astra call, scene and logic generation, testing and any repairs. A separate test adding a pond to the farm took 54.8 s. The app remains interactive while preparing edits.
+
+## Demo footage
+
+The [one-minute demo](media/live-world.mp4?raw=1) shows the bakery, farm and pond. Each scene runs for 20 seconds.
+
+1. **Astra · 4.5 s.** The typing and fading noise are video effects applied to a saved prompt and the finished Astra image.
+2. **Build · 5 s.** A condensed CPU replay assembles the saved 3D scene on the left two-thirds of the screen. At 7 seconds into each scene, the divider starts to cover the still reference. The camera descends to eye level as the build finishes.
+3. **Explore · 10.5 s.** The live render slides in from the right at 9.5 seconds. The two views move together in a five-second split screen before the render fills the frame. We recorded both streams on one H200 along a scripted path and paired matching frames at 15 fps.

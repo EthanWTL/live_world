@@ -2,18 +2,19 @@
 
 **写一句话，走进这个世界，边走边改。** 用自己的 OpenAI API Key，让 Astra 先画出入口处的景象。模型看图搭建 3D 场景、编写交互逻辑。接入 [EdenLive](https://github.com/VAST-AI-Research/EdenLive) 后，还能看到跟随视角生成的写实视频。
 
-[English](README.md) · [观看 42 秒演示](docs/media/live-world.mp4?raw=1) · [EdenLive 安装](docs/edenlive.md) · [引擎说明](proxyworld/README.md)
+[English](README.md) · [一分钟看完三个场景](docs/media/live-world.mp4?raw=1) · [EdenLive 安装](docs/edenlive.md) · [引擎说明](proxyworld/README.md)
 
-[![面包店、农场、池塘从 Astra 参考图到 3D 搭建，再到第一人称视频的过程](docs/media/preview.webp)](docs/media/live-world.mp4?raw=1)
+[![提示词逐字出现，Astra 参考图从噪声中浮现。左侧搭出面包店，右侧原图保持静止。原图滑出，镜头降到第一人称视角，实时渲染视频从右侧滑入。](docs/media/preview.webp)](docs/media/live-world.mp4?raw=1)
 
-*短片复用存档里的 Astra 原图，搭建和修改过程做了加速回放。行走镜头按预设路线在 H200 上重新录制，分屏切换展示同一视角下的 3D 场景和视频生成结果。*
+*对照右侧静止的 Astra 原图，看左侧的货架一层层摆满面包。原图滑出后，镜头降到第一人称视角。走进店里，左侧的 3D 场景（**PROXY**）和右侧的 **LIVE RENDER** 同步前进。点击预览还可以看农场和池塘公园。[演示制作说明](docs/edenlive.md#demo-footage)*
 
-## 可以试什么
+## 项目里程碑
 
 1. **实时修改**　对准农场入口，按 `/` 输入「在门旁边加一个雨林池塘」。场景会逐步更新，后台测试新逻辑时仍然能继续走。
 2. **Astra 参考图**　同一张图指导模型还原布局、配色和初始视角，也是 EdenLive 生成视频的首帧。
 3. **内容一致性**　3D 世界记录物体、时间和交互状态。在同一次游玩中，拿走的面包会从货架上消失。
-4. **待完善（TBD）**　重新看向走过的地方时，视频里的纹理和小物件仍可能变化。
+4. **回看时的画面一致性（待完善）**　重新看向走过的地方时，视频里的纹理和小物件仍可能变化。
+5. **探索时自动扩展场景（计划中）**　走近场景边缘时，系统会沿着前进方向生成新的区域。
 
 ## 先试面包店
 

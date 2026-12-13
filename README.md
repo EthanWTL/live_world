@@ -2,18 +2,19 @@
 
 **Describe a place, walk into it, and change it while you explore.** Bring your own OpenAI API key. Astra draws the opening view, a model builds an interactive 3D scene from it, and optional [EdenLive](https://github.com/VAST-AI-Research/EdenLive) turns your movement into video.
 
-[简体中文](README.zh-CN.md) · [Watch the 42-second demo](docs/media/live-world.mp4?raw=1) · [EdenLive setup](docs/edenlive.md)
+[简体中文](README.zh-CN.md) · [Watch all three worlds in one minute](docs/media/live-world.mp4?raw=1) · [EdenLive setup](docs/edenlive.md)
 
-[![Three worlds built from Astra references. Watch the bakery, farm and pond take shape, then switch from 3D geometry to generated video.](docs/media/preview.webp)](docs/media/live-world.mp4?raw=1)
+[![An Astra image emerges from noise as the bakery prompt appears. A 3D bakery takes shape beside the still image. The reference slides out and the live render slides in for a side-by-side walk.](docs/media/preview.webp)](docs/media/live-world.mp4?raw=1)
 
-*The reel uses saved Astra images, accelerated build and edit replays, and fresh H200 captures along scripted camera paths. The wipe compares the same view in 3D and in the generated stream.*
+*Watch the shelves fill with bread beside Astra’s still image. The reference slides away as the camera descends into the bakery. Once the walk begins, compare the 3D **PROXY** on the left with **LIVE RENDER** on the right. Click the preview to see the farm and pond too. [How we made the demo](docs/edenlive.md#demo-footage)*
 
-## What you can try
+## Milestones
 
 1. **Live edits.** Look at a spot, press `/`, and type “Add a rainforest pond by the gate.” Keep walking while the app previews and tests the change.
 2. **Astra references.** One image guides the scene layout, colors and starting camera. EdenLive also uses it as the first frame.
 3. **Content consistency.** The 3D simulation tracks objects, time and interactions. Pick up a loaf and it stays off the shelf during that session.
-4. **TBD — visual consistency on revisits.** Textures and small details can still change when you turn back.
+4. **Visual consistency on revisits** (TBD). Textures and small details can still change when you turn back.
+5. **Active scene expansion while exploring** (planned). Generate new areas ahead of you as you approach the edge of the scene.
 
 ## Quick start
 
